@@ -31,6 +31,7 @@ public final class GuiModules {
         ModuleManager.register(new Direction());
         ModuleManager.register(new Speed());
         ModuleManager.register(new Clock());
+        ModuleManager.register(new ServerAddress());
     }
 
     public static int radius() { return STYLE == null ? 2 : STYLE.radius.i(); }
@@ -132,6 +133,15 @@ public final class GuiModules {
                 x += Draw.width(ch);
             }
             Draw.accentFill(g, 4, contentHeight() - 2, contentWidth() - 8, 1);
+        }
+    }
+
+    public static class ServerAddress extends TextHud {
+        ServerAddress() { super("Server Address", "IP of the server you are on.", Category.GUI, 6, 182); }
+
+        @Override protected String text() {
+            var sd = mc.getCurrentServer();
+            return sd == null ? "Singleplayer" : sd.ip;
         }
     }
 }

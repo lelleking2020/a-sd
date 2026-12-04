@@ -51,6 +51,7 @@ public final class VisualModules {
         ModuleManager.register(new WeatherControl());
         ModuleManager.register(new ContainerHighlights());
         ModuleManager.register(new Brightness());
+        ModuleManager.register(new GlintControl());
     }
 
     // ------------------------------------------------------------------ Crosshair
@@ -457,6 +458,31 @@ public final class VisualModules {
         }
 
         private void restore() { if (saved != null) { mc.options.gamma().set(saved); saved = null; } }
+        @Override public void onDisable() { restore(); }
+        @Override public void onShutdown() { restore(); }
+    }
+
+    // ------------------------------------------------------------------ Glint control
+    public static class GlintControl extends Mod {
+        final Setting.Num strength = add(new Setting.Num("Glint Strength", 0f, 1f, 0.05f, 0.4f));
+        final Setting.Num speed = add(new Setting.Num("Glint Speed", 0f, 1f, 0.05f, 0.5f));
+        private Double savedStrength, savedSpeed;
+
+        GlintControl() { super("Custom Glint", "Tone down or speed up the enchantment glint.", Category.VISUAL); }
+
+        @Override public void onTick() {
+            if (savedStrength == null) { savedStrength = mc.options.glintStrength().get(); savedSpeed = mc.options.glintSpeed().get(); }
+            mc.options.glintStrength().set((double) strength.f());
+            mc.options.glintSpeed().set((double) speed.f());
+        }
+
+        private void restore() {
+            if (savedStrength == null) return;
+            mc.options.glintStrength().set(savedStrength);
+            mc.options.glintSpeed().set(savedSpeed);
+            savedStrength = null;
+        }
+
         @Override public void onDisable() { restore(); }
         @Override public void onShutdown() { restore(); }
     }

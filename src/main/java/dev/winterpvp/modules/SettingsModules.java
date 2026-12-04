@@ -111,7 +111,7 @@ public final class SettingsModules {
         public final Setting.Num opacity = add(new Setting.Num("Panel Opacity", 0.5f, 1f, 0.05f, 0.97f));
         public final Setting.Num spacing = add(new Setting.Num("Module Spacing", 0, 12, 1, 6));
         public final Setting.Num sidebar = add(new Setting.Num("Sidebar Width", 96, 170, 2, 120));
-        public final Setting.Num iconSize = add(new Setting.Num("Icon Size", 4, 10, 1, 7));
+        public final Setting.Num iconSize = add(new Setting.Num("Icon Size", 5, 10, 1, 7));
         public final Setting.Num shadow = add(new Setting.Num("Shadow Intensity", 0f, 1f, 0.1f, 0.7f));
         public final Setting.Num glow = add(new Setting.Num("Glow Intensity", 0f, 1f, 0.1f, 0.4f));
         public final Setting.Num border = add(new Setting.Num("Border Thickness", 0, 3, 1, 1));
@@ -120,6 +120,13 @@ public final class SettingsModules {
         public final Setting.Bool fadeFx = add(new Setting.Bool("Fade Effect", true));
         public final Setting.Bool scaleFx = add(new Setting.Bool("Scale Effect", true));
         public final Setting.Bool hoverFx = add(new Setting.Bool("Hover Scaling", true));
+        public final Setting.Bool descriptions = add(new Setting.Bool("Show Descriptions", true));
+        public final Setting.Bool tint = add(new Setting.Bool("Enabled Card Tint", true));
+        public final Setting.Bool topLine = add(new Setting.Bool("Top Gradient Line", true));
+        public final Setting.Bool footer = add(new Setting.Bool("Footer Stats", true));
+        public final Setting.Bool chips = add(new Setting.Bool("Inline Option Chips", true));
+        public final Setting.Mode sort = add(new Setting.Mode("Sort Modules", "Default", "Default", "A-Z", "Enabled First"));
+        public final Setting.Mode position = add(new Setting.Mode("Menu Position", "Center", "Center", "Left", "Right"));
 
         GuiLayout() { super("GUI Layout", "Size, shape, shadows, glow and animation of this menu.", Category.SETTINGS, false); }
     }

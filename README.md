@@ -55,3 +55,16 @@ Versions are in `gradle.properties`; check https://fabricmc.net/develop if they 
 ## 1.2.0
 - Animated loading screen (world join), toggle in Settings > Effects & Branding
 - Hit Particles, Weather Control, Container Highlights (line-of-sight only), Brightness, Clock date option
+
+## 1.3.0
+- Totem Animation module (PVP): Custom / Off / Vanilla, scale, X/Y offset ("lower totem"), duration, wobble, test button
+- Totem Pop Counter widget
+- Uses an access widener (src/main/resources/winterpvp.accesswidener) on GameRenderer.itemActivationTicks / itemActivationItem.
+  If a Minecraft update renames them, the build fails with a clear message instead of crashing in-game.
+
+## 1.4.0
+- Redesigned menu: pixel category icons, enabled-count badges, gradient top line, tinted enabled cards, inline option chips, one-click colour swatches, footer stats
+- New menu settings (Settings > GUI Layout): descriptions on/off, card tint, top line, footer stats, inline chips, sort (Default / A-Z / Enabled First), menu position (Center / Left / Right)
+- PvP: Hit Sound, Kill / Death Stats, Combat Timer, Auto GG
+- Performance: Graphics Mode, Fancy Leaves (off = opaque), Smooth Lighting, Mipmap Levels in Video Tuner; Dynamic Render Distance; more Reduced Visual Effects (lightning flash, damage tilt, menu blur)
+- Visual: Custom Glint (strength / speed); GUI: Server Address widget

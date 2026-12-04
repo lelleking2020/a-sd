@@ -23,6 +23,13 @@ public final class Tracker {
     public static LivingEntity target;
     public static long targetMs;
     private static int lastHurt;
+    public static int pops, kills, deaths;
+    public static long lastHurtMs, lastKillMs;
+    private static LivingEntity killCounted;
+    private static boolean wasDead;
+    public static ItemStack popItem = ItemStack.EMPTY;
+    public static long popStartMs;
+    private static int lastActTicks;
 
     private Tracker() { }
 
@@ -47,6 +54,7 @@ public final class Tracker {
 
     /** Called every rendered frame so fast clicks are not missed. */
     public static void frame(Minecraft mc) {
+        pollTotem(mc);
         long now = System.currentTimeMillis();
         boolean l = mc.options.keyAttack.isDown(), r = mc.options.keyUse.isDown();
         if (l && !lastL) LEFT.add(now);
@@ -54,11 +62,35 @@ public final class Tracker {
         lastL = l; lastR = r;
     }
 
+    /** Detects the vanilla totem pop (item activation) so modules can replace the animation. */
+    public static void pollTotem(Minecraft mc) {
+        if (mc.gameRenderer == null) return;
+        int t = mc.gameRenderer.itemActivationTicks;
+        if (t > lastActTicks) {
+            pops++;
+            ItemStack st = mc.gameRenderer.itemActivationItem;
+            popItem = st == null ? ItemStack.EMPTY : st.copy();
+            popStartMs = System.currentTimeMillis();
+        }
+        lastActTicks = t;
+    }
+
     public static void tick(Minecraft mc) {
+        pollTotem(mc);
         if (mc.player == null) return;
         int ht = mc.player.hurtTime;
-        if (ht > lastHurt) combo = 0;
+        if (ht > lastHurt) { combo = 0; lastHurtMs = System.currentTimeMillis(); }
         lastHurt = ht;
+        boolean dead = mc.player.isDeadOrDying();
+        if (dead && !wasDead) deaths++;
+        wasDead = dead;
+        LivingEntity victim = target;
+        if (victim != null && victim != killCounted && victim.isDeadOrDying()
+                && System.currentTimeMillis() - targetMs < 8000) {
+            kills++;
+            killCounted = victim;
+            lastKillMs = System.currentTimeMillis();
+        }
         if (combo > 0 && System.currentTimeMillis() - lastHitMs > 2500) combo = 0;
     }
 

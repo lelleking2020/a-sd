@@ -20,7 +20,9 @@
   "key.winterpvp.toggle.weather_control": "Toggle Weather Control",
   "key.winterpvp.toggle.container_highlights": "Toggle Container Highlights",
   "key.winterpvp.toggle.brightness": "Toggle Brightness",
+  "key.winterpvp.toggle.custom_glint": "Toggle Custom Glint",
   "key.winterpvp.toggle.video_tuner": "Toggle Video Tuner",
+  "key.winterpvp.toggle.dynamic_render_distance": "Toggle Dynamic Render Distance",
   "key.winterpvp.toggle.reduced_visual_effects": "Toggle Reduced Visual Effects",
   "key.winterpvp.toggle.unfocused_fps_saver": "Toggle Unfocused FPS Saver",
   "key.winterpvp.toggle.disable_vsync": "Toggle Disable VSync",
@@ -34,6 +36,7 @@
   "key.winterpvp.toggle.speed": "Toggle Speed",
   "key.winterpvp.toggle.clock": "Toggle Clock",
   "key.winterpvp.toggle.watermark": "Toggle Watermark",
+  "key.winterpvp.toggle.server_address": "Toggle Server Address",
   "key.winterpvp.toggle.toggle_sneak": "Toggle Toggle Sneak",
   "key.winterpvp.toggle.quick_respawn": "Toggle Quick Respawn",
   "key.winterpvp.toggle.death_coordinates": "Toggle Death Coordinates",
@@ -49,5 +52,11 @@
   "key.winterpvp.toggle.potion_status": "Toggle Potion Status",
   "key.winterpvp.toggle.cooldown_bar": "Toggle Cooldown Bar",
   "key.winterpvp.toggle.pearl_cooldown": "Toggle Pearl Cooldown",
-  "key.winterpvp.toggle.toggle_sprint": "Toggle Toggle Sprint"
+  "key.winterpvp.toggle.toggle_sprint": "Toggle Toggle Sprint",
+  "key.winterpvp.toggle.totem_animation": "Toggle Totem Animation",
+  "key.winterpvp.toggle.totem_pop_counter": "Toggle Totem Pop Counter",
+  "key.winterpvp.toggle.hit_sound": "Toggle Hit Sound",
+  "key.winterpvp.toggle.kill_death_stats": "Toggle Kill / Death Stats",
+  "key.winterpvp.toggle.combat_timer": "Toggle Combat Timer",
+  "key.winterpvp.toggle.auto_gg": "Toggle Auto GG"
 }

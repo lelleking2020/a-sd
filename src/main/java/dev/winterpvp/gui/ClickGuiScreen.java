@@ -113,7 +113,11 @@ public class ClickGuiScreen extends Screen {
         float sc = L.scaleFx.get() ? 0.93f + 0.07f * e : 1f;
         pw = Math.round(bw * sc);
         ph = Math.round(bh * sc);
-        px = (width - pw) / 2;
+        px = switch (L.position.get()) {
+            case "Left" -> 12;
+            case "Right" -> Math.max(12, width - pw - 12);
+            default -> (width - pw) / 2;
+        };
         py = (height - ph) / 2;
         sidew = Math.min(L.sidebar.i(), pw / 3);
         int r = L.radius.i();
@@ -130,6 +134,7 @@ public class ClickGuiScreen extends Screen {
         int bt = L.border.i();
         if (bt > 0) Draw.rounded(g, px - bt, py - bt, pw + 2 * bt, ph + 2 * bt, r + bt, Draw.alpha(Draw.gradColor(px + pw / 2, py), 0xE0));
         Draw.rounded(g, px, py, pw, ph, r, Theme.panel());
+        if (L.topLine.get()) Draw.accentFill(g, px + r, py, Math.max(0, pw - 2 * r), 2);
 
         // sidebar
         Draw.rounded(g, px, py, sidew, ph, r, Theme.sidebar());
@@ -141,7 +146,7 @@ public class ClickGuiScreen extends Screen {
 
         int hbY = py + ph - 46;
         boolean hbHover = Draw.in(mx, my, px + 10, hbY, sidew - 20, 18);
-        Draw.rounded(g, px + 10, hbY, sidew - 20, 18, shapeR(18), Draw.alpha(accent, hbHover ? 0x90 : 0x52));
+        Draw.rounded(g, px + 10, hbY, sidew - 20, 18, shapeR(18), Draw.alpha(Draw.gradColor(px + sidew / 2, hbY), hbHover ? 0xB0 : 0x70));
         Draw.centered(g, "HUD Designer", px + sidew / 2, hbY + 5, Theme.TEXT);
         hits.add(new Hit(px + 10, hbY, sidew - 20, 18, false, (b, a, c) -> minecraft.setScreen(new HudEditorScreen(this))));
         Draw.text(g, "RShift: close", px + 10, py + ph - 20, Theme.SUB);
@@ -192,7 +197,17 @@ public class ClickGuiScreen extends Screen {
             int barY = listTop + (int) ((trackH - barH) * (scroll / maxScroll));
             Draw.accentFill(g, cx + cw + 4, barY, 3, barH);
         }
-        Draw.text(g, "Left click: toggle   Right click / arrow: settings   Star: favorite", cx, py + ph - 14, Theme.SUB);
+        if (L.footer.get()) {
+            int on = 0, tot = 0, fav = 0;
+            for (Mod m : ModuleManager.ALL) {
+                if (m.favorite) fav++;
+                if (m.toggleable) { tot++; if (m.isEnabled()) on++; }
+            }
+            Draw.text(g, "Click: toggle   Right click: settings", cx, py + ph - 14, Theme.SUB);
+            Draw.right(g, on + "/" + tot + " on   " + fav + " fav   " + minecraft.getFps() + " FPS", cx + cw, py + ph - 14, Theme.SUB);
+        } else {
+            Draw.text(g, "Left click: toggle   Right click / arrow: settings   Star: favorite", cx, py + ph - 14, Theme.SUB);
+        }
     }
 
     private List<Mod> visibleMods() {
@@ -205,9 +220,19 @@ public class ClickGuiScreen extends Screen {
         }
         if (tab == 0) {
             for (Mod m : ModuleManager.ALL) if (m.favorite) out.add(m);
-            return out;
+            return sorted(out);
         }
-        return ModuleManager.in(Category.values()[tab - 1]);
+        return sorted(ModuleManager.in(Category.values()[tab - 1]));
+    }
+
+    private List<Mod> sorted(List<Mod> in) {
+        List<Mod> out = new ArrayList<>(in);
+        switch (SettingsModules.LAYOUT.sort.get()) {
+            case "A-Z" -> out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+            case "Enabled First" -> out.sort((a, b) -> Boolean.compare(b.isEnabled(), a.isEnabled()));
+            default -> { }
+        }
+        return out;
     }
 
     private void drawTabs(GuiGraphics g, int mx, int my) {
@@ -218,16 +243,29 @@ public class ClickGuiScreen extends Screen {
             boolean sel = i == tab && search.isEmpty();
             boolean hov = Draw.in(mx, my, px + 8, y, sidew - 16, 22);
             if (sel) {
-                Draw.rounded(g, px + 8, y, sidew - 16, 22, shapeR(22), Draw.alpha(accent, 0x38));
+                Draw.rounded(g, px + 8, y, sidew - 16, 22, shapeR(22), Draw.alpha(Draw.gradColor(px + sidew / 2, y), 0x40));
                 Draw.accentFill(g, px + 8, y + 5, 2, 12);
             } else if (hov) {
                 Draw.rounded(g, px + 8, y, sidew - 16, 22, shapeR(22), 0x18FFFFFF);
             }
-            String icon = i == 0 ? "*" : Category.values()[i - 1].icon;
-            Draw.iconBadge(g, px + 14 + ic, y + 11, ic, icon, sel ? accent : Theme.SUB);
-            Draw.text(g, tabName(i), px + 22 + 2 * ic, y + 7, sel ? Theme.TEXT : Theme.SUB);
+            int icx = px + 14 + ic, icy = y + 11;
+            Draw.rounded(g, icx - ic, icy - ic, 2 * ic, 2 * ic, ic, Draw.alpha(sel ? accent : Theme.SUB, sel ? 0x40 : 0x22));
+            Icons.draw(g, i, icx, icy, sel ? 0xFFFFFFFF : Theme.SUB);
+            String name = tabName(i);
+            int textX = px + 22 + 2 * ic;
+            Draw.text(g, name, textX, y + 7, sel ? Theme.TEXT : Theme.SUB);
+            if (i > 0) {
+                int on = 0, tot = 0;
+                for (Mod m : ModuleManager.in(Category.values()[i - 1])) if (m.toggleable) { tot++; if (m.isEnabled()) on++; }
+                String cnt = String.valueOf(on);
+                if (on > 0 && textX + Draw.width(name) + Draw.width(cnt) + 14 < px + sidew - 8) {
+                    int cw2 = Draw.width(cnt) + 8, cx2 = px + sidew - 12 - cw2;
+                    Draw.rounded(g, cx2, y + 5, cw2, 12, 6, Draw.alpha(accent, 0x55));
+                    Draw.centered(g, cnt, cx2 + cw2 / 2, y + 7, Theme.TEXT);
+                }
+            }
             final int idx = i;
-            hits.add(new Hit(px + 8, y, sidew - 16, 22, false, (b, a, c) -> {
+            hits.add(new Hit(px + 8, y, sidew - 16, 22, false, (bt, a2, c2) -> {
                 tab = idx; search = ""; targetScroll = 0; scroll = 0;
                 tabChangedAt = System.currentTimeMillis();
                 lastTab = idx;
@@ -246,7 +284,8 @@ public class ClickGuiScreen extends Screen {
         if (Math.abs(m.expandAnim - expandTarget) < 0.005f) m.expandAnim = expandTarget;
         m.toggleAnim += ((m.isEnabled() ? 1f : 0f) - m.toggleAnim) * k;
 
-        int rowH = 30;
+        boolean desc = L.descriptions.get();
+        int rowH = desc ? 30 : 22;
         int n = m.settings.size() + (hasBind(m) ? 1 : 0);
         int setH = n == 0 ? 0 : n * ROW + 8;
         int extra = Math.round(setH * m.expandAnim);
@@ -257,27 +296,33 @@ public class ClickGuiScreen extends Screen {
         int grow = L.hoverFx.get() ? Math.round(m.hoverAnim * 2f) : 0;
         int r = Math.max(0, L.radius.i() - 1);
         Draw.rounded(g, x - grow, y, w + 2 * grow, cardH, r, Draw.mix(Theme.card(), Theme.cardHover(), m.hoverAnim));
-        if (m.toggleable && m.isEnabled()) Draw.accentFill(g, x - grow, y + 7, 2, rowH - 14);
+        if (L.tint.get() && m.toggleable && m.toggleAnim > 0.02f) {
+            Draw.rounded(g, x - grow, y, w + 2 * grow, rowH, r, Draw.alpha(Draw.gradColor(x + w / 2, y), Math.round(0x26 * m.toggleAnim)));
+        }
+        if (m.toggleable && m.isEnabled()) Draw.accentFill(g, x - grow, y + 6, 2, rowH - 12);
 
-        Draw.text(g, m.name, x + 10, y + 6, m.isEnabled() ? Theme.TEXT : 0xFFB9B9C9);
-        Draw.text(g, Draw.trim(m.description, w - 112), x + 10, y + 17, Theme.SUB);
+        int nameY = desc ? y + 6 : y + (rowH - 8) / 2;
+        Draw.text(g, m.name, x + 10, nameY, m.isEnabled() ? Theme.TEXT : 0xFFB9B9C9);
+        if (desc) Draw.text(g, Draw.trim(m.description, w - 112), x + 10, y + 17, Theme.SUB);
 
         int toggleX = x + w - 34;
-        if (m.toggleable) Draw.toggle(g, toggleX, y + 10, m.toggleAnim);
+        if (m.toggleable) Draw.toggle(g, toggleX, y + (rowH - 10) / 2, m.toggleAnim);
         int chevX = m.toggleable ? x + w - 54 : x + w - 22;
-        if (n > 0) Draw.chevron(g, chevX, y + 11, m.expanded, Theme.SUB);
+        if (n > 0) Draw.chevron(g, chevX, y + rowH / 2 - 3, m.expanded, Theme.SUB);
         int starX = chevX - 20;
-        Draw.star(g, starX, y + 12, m.favorite ? 0xFFFACC15 : Draw.alpha(Theme.SUB, 0x80));
+        Draw.star(g, starX, y + rowH / 2 - 3, m.favorite ? 0xFFFACC15 : Draw.alpha(Theme.SUB, 0x80));
 
-        hits.add(new Hit(x, y, w, rowH, true, (b, a, c) -> {
+        final int rh = rowH;
+        hits.add(new Hit(x, y, w, rh, true, (b, a, c) -> {
             if (b == 0 && m.toggleable) m.toggle();
             else if (!m.settings.isEmpty() || hasBind(m)) m.expanded = !m.expanded;
         }));
-        if (n > 0) hits.add(new Hit(chevX - 5, y, 20, rowH, true, (b, a, c) -> m.expanded = !m.expanded));
-        hits.add(new Hit(starX - 4, y, 16, rowH, true, (b, a, c) -> m.favorite = !m.favorite));
+        if (n > 0) hits.add(new Hit(chevX - 5, y, 20, rh, true, (b, a, c) -> m.expanded = !m.expanded));
+        hits.add(new Hit(starX - 4, y, 16, rh, true, (b, a, c) -> m.favorite = !m.favorite));
 
         if (extra > 2) {
             g.enableScissor(x, y + rowH, x + w, y + rowH + extra);
+            Draw.rounded(g, x + 4, y + rowH, w - 8, Math.max(0, extra - 4), Math.max(0, r - 1), 0x30000000);
             int sy = y + rowH + 4;
             boolean active = m.expandAnim > 0.9f;
             for (Setting<?> s : m.settings) { drawSetting(g, s, x, sy, w, mx, my, active); sy += ROW; }
@@ -329,18 +374,48 @@ public class ClickGuiScreen extends Screen {
                 if (bt == 0) { dragNum = n; dragX = tx; dragW = tw; setNum(n, a); }
             }));
         } else if (s instanceof Setting.Mode md) {
-            int bw = 104, bx = rx - bw;
+            int segW = 0;
+            for (String o : md.options) segW += Draw.width(o) + 12;
+            boolean seg = SettingsModules.LAYOUT.chips.get() && md.options.length <= 5 && segW <= 210
+                    && (w - 28 - segW) > Draw.width(md.name) + 10;
             Draw.text(g, md.name, lx, y + 6, Theme.TEXT);
-            Draw.rounded(g, bx, y + 3, bw, 14, shapeR(14), Theme.OFF);
-            Draw.centered(g, md.get(), bx + bw / 2, y + 6, Theme.TEXT);
-            Draw.text(g, "<", bx + 5, y + 6, Theme.SUB);
-            Draw.text(g, ">", bx + bw - 11, y + 6, Theme.SUB);
-            if (active) hits.add(new Hit(bx, y, bw, ROW, true, (bt, a, c) -> md.cycle(bt == 1 ? -1 : 1)));
+            if (seg) {
+                int bx = rx - segW;
+                Draw.rounded(g, bx, y + 2, segW, 16, shapeR(16), Theme.OFF);
+                int sx = bx;
+                for (int i = 0; i < md.options.length; i++) {
+                    final String opt = md.options[i];
+                    int sw = Draw.width(opt) + 12;
+                    boolean sel = i == md.index();
+                    if (sel) Draw.rounded(g, sx + 1, y + 3, sw - 2, 14, shapeR(14), Draw.alpha(Draw.gradColor(sx + sw / 2, y), 0xD0));
+                    Draw.centered(g, opt, sx + sw / 2, y + 6, sel ? 0xFFFFFFFF : Theme.SUB);
+                    if (active) hits.add(new Hit(sx, y, sw, ROW, true, (bt, a, c) -> md.set(opt)));
+                    sx += sw;
+                }
+            } else {
+                int bw = 112, bx = rx - bw;
+                Draw.rounded(g, bx, y + 3, bw, 14, shapeR(14), Theme.OFF);
+                Draw.centered(g, Draw.trim(md.get(), bw - 22), bx + bw / 2, y + 6, Theme.TEXT);
+                Draw.text(g, "<", bx + 5, y + 6, Theme.SUB);
+                Draw.text(g, ">", bx + bw - 11, y + 6, Theme.SUB);
+                if (active) hits.add(new Hit(bx, y, bw, ROW, true, (bt, a, c) -> md.cycle(bt == 1 ? -1 : 1)));
+            }
         } else if (s instanceof Setting.Color col) {
             Draw.text(g, col.name, lx, y + 6, Theme.TEXT);
-            Draw.right(g, Theme.paletteName(col.get()), rx - 30, y + 6, Theme.SUB);
-            Draw.rounded(g, rx - 24, y + 4, 24, 12, shapeR(12), col.get() | 0xFF000000);
-            if (active) hits.add(new Hit(x + 6, y, w - 12, ROW, true, (bt, a, c) -> col.cycle(bt == 1 ? -1 : 1)));
+            int sw = 12, gap = 3, count = Theme.PALETTE.length;
+            int start = rx - (count * sw + (count - 1) * gap);
+            for (int i = 0; i < count; i++) {
+                final int pc = Theme.PALETTE[i];
+                int x0 = start + i * (sw + gap);
+                Draw.rounded(g, x0, y + 4, sw, 12, 3, pc);
+                if (col.get() == pc) {
+                    Draw.rect(g, x0 - 1, y + 3, sw + 2, 1, 0xFFFFFFFF);
+                    Draw.rect(g, x0 - 1, y + 16, sw + 2, 1, 0xFFFFFFFF);
+                    Draw.rect(g, x0 - 1, y + 3, 1, 14, 0xFFFFFFFF);
+                    Draw.rect(g, x0 + sw, y + 3, 1, 14, 0xFFFFFFFF);
+                }
+                if (active) hits.add(new Hit(x0, y, sw + gap, ROW, true, (bt, a, c) -> col.set(pc)));
+            }
         } else if (s instanceof Setting.Text t) {
             int bw = 110, bx = rx - bw;
             boolean ed = editing == t;

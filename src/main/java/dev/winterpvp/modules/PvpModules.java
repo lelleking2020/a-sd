@@ -16,6 +16,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import dev.winterpvp.hud.Overlay;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 public final class PvpModules {
     private PvpModules() { }
@@ -31,6 +35,12 @@ public final class PvpModules {
         ModuleManager.register(new PotionStatus());
         ModuleManager.register(new CooldownBar());
         ModuleManager.register(new PearlCooldown());
+        ModuleManager.register(new HitSound());
+        ModuleManager.register(new KillDeathStats());
+        ModuleManager.register(new CombatTimer());
+        ModuleManager.register(new AutoGG());
+        ModuleManager.register(new TotemAnimation());
+        ModuleManager.register(new TotemPopCounter());
         ModuleManager.register(new ToggleSprint());
     }
 
@@ -375,5 +385,127 @@ public final class PvpModules {
 
         @Override public void onDisable() { release(); restoreOption(); }
         @Override public void onShutdown() { restoreOption(); }
+    }
+
+    // ------------------------------------------------------------------ Totem animation
+    public static class TotemAnimation extends Mod implements Overlay {
+        final Setting.Mode mode = add(new Setting.Mode("Animation", "Custom", "Custom", "Off", "Vanilla"));
+        final Setting.Num scale = add(new Setting.Num("Scale", 0.5f, 5f, 0.25f, 2.5f));
+        final Setting.Num offX = add(new Setting.Num("Offset X", -300, 300, 10, 0));
+        final Setting.Num offY = add(new Setting.Num("Offset Y (positive = lower)", -200, 300, 10, 70));
+        final Setting.Num seconds = add(new Setting.Num("Duration (s)", 0.4f, 3f, 0.1f, 1.1f));
+        final Setting.Bool wobble = add(new Setting.Bool("Wobble", true));
+        final Setting.Bool test = add(new Setting.Bool("Test Pop (toggle to preview)", false));
+        private boolean lastTest;
+
+        TotemAnimation() { super("Totem Animation", "Lower, resize, move or hide the totem pop (replaces the vanilla one).", Category.PVP); }
+
+        private void suppressVanilla() {
+            if (mode.is("Vanilla") || mc.gameRenderer == null) return;
+            mc.gameRenderer.itemActivationTicks = 0;
+            mc.gameRenderer.itemActivationItem = null;
+        }
+
+        @Override public void onTick() { suppressVanilla(); }
+
+        @Override public void renderOverlay(GuiGraphics g, int w, int h) {
+            if (test.get() != lastTest) {
+                lastTest = test.get();
+                Tracker.popItem = new ItemStack(Items.TOTEM_OF_UNDYING);
+                Tracker.popStartMs = System.currentTimeMillis();
+            }
+            suppressVanilla();
+            if (!mode.is("Custom") || Tracker.popItem.isEmpty()) return;
+            float dur = seconds.f() * 1000f;
+            float t = (System.currentTimeMillis() - Tracker.popStartMs) / dur;
+            if (t < 0f || t > 1f) return;
+
+            float sc;
+            if (t < 0.15f) {
+                float k = t / 0.15f, c1 = 1.70158f, c3 = c1 + 1f;
+                sc = 1f + c3 * (float) Math.pow(k - 1f, 3) + c1 * (float) Math.pow(k - 1f, 2);
+            } else if (t > 0.75f) sc = 1f - (t - 0.75f) / 0.25f;
+            else sc = 1f;
+            sc = Math.max(0f, sc) * scale.f();
+
+            float bob = (float) Math.sin(t * Math.PI) * -10f;
+            var pose = g.pose();
+            pose.pushMatrix();
+            try {
+                pose.translate(w / 2f + offX.f(), h / 2f + offY.f() + bob);
+                if (wobble.get()) pose.rotate((float) Math.sin(t * 14f) * 0.22f * (1f - t));
+                pose.scale(sc, sc);
+                g.renderItem(Tracker.popItem, -8, -8);
+            } finally {
+                pose.popMatrix();
+            }
+        }
+    }
+
+    public static class TotemPopCounter extends TextHud {
+        TotemPopCounter() { super("Totem Pop Counter", "How many totems you have popped this session.", Category.PVP, 6, 262); }
+
+        @Override protected String text() { return "Totems popped: " + Tracker.pops; }
+    }
+
+    // ------------------------------------------------------------------ Hit sound
+    public static class HitSound extends Mod {
+        final Setting.Mode sound = add(new Setting.Mode("Sound", "Orb", "Orb", "Ding", "Level Up", "Anvil"));
+        final Setting.Num pitch = add(new Setting.Num("Pitch", 0.5f, 2f, 0.1f, 1.2f));
+        private long seen;
+
+        HitSound() { super("Hit Sound", "Plays a sound every time you hit something.", Category.PVP); }
+
+        @Override public void onTick() {
+            if (Tracker.lastHitMs == seen) return;
+            seen = Tracker.lastHitMs;
+            SoundEvent ev = switch (sound.get()) {
+                case "Ding" -> SoundEvents.ARROW_HIT_PLAYER;
+                case "Level Up" -> SoundEvents.PLAYER_LEVELUP;
+                case "Anvil" -> SoundEvents.ANVIL_LAND;
+                default -> SoundEvents.EXPERIENCE_ORB_PICKUP;
+            };
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ev, pitch.f()));
+        }
+    }
+
+    // ------------------------------------------------------------------ Kill / death stats
+    public static class KillDeathStats extends TextHud {
+        KillDeathStats() { super("Kill / Death Stats", "Kills, deaths and K/D for this session.", Category.PVP, 6, 278); }
+
+        @Override protected String text() {
+            float kdr = Tracker.deaths == 0 ? Tracker.kills : (float) Tracker.kills / Tracker.deaths;
+            return String.format("K %d   D %d   KDR %.2f", Tracker.kills, Tracker.deaths, kdr);
+        }
+    }
+
+    // ------------------------------------------------------------------ Combat timer
+    public static class CombatTimer extends TextHud {
+        final Setting.Num seconds = add(new Setting.Num("Combat Length (s)", 5, 30, 1, 15));
+
+        CombatTimer() { super("Combat Timer", "Countdown since you last hit or got hit.", Category.PVP, 6, 294); }
+
+        @Override protected String text() {
+            long last = Math.max(Tracker.lastHitMs, Tracker.lastHurtMs);
+            float left = seconds.f() - (System.currentTimeMillis() - last) / 1000f;
+            return left > 0 && last > 0 ? String.format("In combat: %.1fs", left) : "Not in combat";
+        }
+    }
+
+    // ------------------------------------------------------------------ Auto GG
+    public static class AutoGG extends Mod {
+        final Setting.Mode message = add(new Setting.Mode("Message", "gg", "gg", "GG", "gf", "gg wp", "good fight"));
+        final Setting.Num delay = add(new Setting.Num("Delay (ticks)", 10, 100, 5, 20));
+        private int seenKills;
+        private int countdown = -1;
+
+        AutoGG() { super("Auto GG", "Sends a short message in chat after you get a kill.", Category.PVP); }
+
+        @Override public void onTick() {
+            if (Tracker.kills != seenKills) { seenKills = Tracker.kills; countdown = delay.i(); }
+            if (countdown >= 0 && countdown-- == 0 && mc.player != null && mc.player.connection != null) {
+                mc.player.connection.sendChat(message.get());
+            }
+        }
     }
 }

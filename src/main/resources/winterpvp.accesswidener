@@ -1,0 +1,3 @@
+accessWidener v2 named
+accessible field net/minecraft/client/renderer/GameRenderer itemActivationTicks I
+accessible field net/minecraft/client/renderer/GameRenderer itemActivationItem Lnet/minecraft/world/item/ItemStack;
