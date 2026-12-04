@@ -62,17 +62,14 @@ public final class Tracker {
         lastL = l; lastR = r;
     }
 
-    /** Detects the vanilla totem pop (item activation) so modules can replace the animation. */
+    /** Detects the vanilla totem pop so modules can replace the animation. */
     public static void pollTotem(Minecraft mc) {
-        if (mc.gameRenderer == null) return;
-        int t = mc.gameRenderer.itemActivationTicks;
-        if (t > lastActTicks) {
+        ItemStack st = TotemHook.poll(mc);
+        if (st != null) {
             pops++;
-            ItemStack st = mc.gameRenderer.itemActivationItem;
-            popItem = st == null ? ItemStack.EMPTY : st.copy();
+            popItem = st.copy();
             popStartMs = System.currentTimeMillis();
         }
-        lastActTicks = t;
     }
 
     public static void tick(Minecraft mc) {

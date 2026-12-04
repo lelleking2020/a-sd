@@ -401,9 +401,8 @@ public final class PvpModules {
         TotemAnimation() { super("Totem Animation", "Lower, resize, move or hide the totem pop (replaces the vanilla one).", Category.PVP); }
 
         private void suppressVanilla() {
-            if (mode.is("Vanilla") || mc.gameRenderer == null) return;
-            mc.gameRenderer.itemActivationTicks = 0;
-            mc.gameRenderer.itemActivationItem = null;
+            if (mode.is("Vanilla")) return;
+            dev.winterpvp.TotemHook.suppress();
         }
 
         @Override public void onTick() { suppressVanilla(); }

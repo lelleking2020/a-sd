@@ -6,7 +6,6 @@ import dev.winterpvp.module.Mod;
 import dev.winterpvp.module.ModuleManager;
 import dev.winterpvp.module.Setting;
 import net.minecraft.client.CloudStatus;
-import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.server.level.ParticleStatus;
@@ -33,7 +32,6 @@ public final class PerformanceModules {
         final Setting.Num render = add(new Setting.Num("Render Distance", 2, 32, 1, 12));
         final Setting.Num sim = add(new Setting.Num("Simulation Distance", 5, 32, 1, 8));
         final Setting.Num entity = add(new Setting.Num("Entity Render Distance", 0.5f, 5f, 0.25f, 1f));
-        final Setting.Mode graphics = add(new Setting.Mode("Graphics Mode", "Fancy", "Fast", "Fancy", "Fabulous"));
         final Setting.Bool fancyLeaves = add(new Setting.Bool("Fancy Leaves (off = opaque, faster)", true));
         final Setting.Bool smooth = add(new Setting.Bool("Smooth Lighting", true));
         final Setting.Num mip = add(new Setting.Num("Mipmap Levels", 0, 4, 1, 4));
@@ -44,13 +42,13 @@ public final class PerformanceModules {
         final Setting.Num maxFps = add(new Setting.Num("FPS Limit (260 = unlimited)", 30, 260, 10, 260));
 
         private record Vals(int render, int sim, double entity, String particles, String clouds, boolean shadows,
-                            int blend, int fps, String gfx, boolean ao, int mip, boolean leaves) { }
+                            int blend, int fps, boolean ao, int mip, boolean leaves) { }
 
         private Vals backup;
         private boolean dirty = true;
 
         VideoTuner() {
-            super("Video Tuner", "FPS limit, distances, graphics, leaves, lighting and presets. Restored when disabled.", Category.PERFORMANCE);
+            super("Video Tuner", "FPS limit, distances, leaves, lighting, particles and presets. Restored when disabled.", Category.PERFORMANCE);
             for (Setting<?> s : settings) s.listen(() -> dirty = true);
         }
 
@@ -63,7 +61,7 @@ public final class PerformanceModules {
             return new Vals(o.renderDistance().get(), o.simulationDistance().get(), o.entityDistanceScaling().get(),
                     name(o.particles().get().name()), name(o.cloudStatus().get().name()),
                     o.entityShadows().get(), o.biomeBlendRadius().get(), o.framerateLimit().get(),
-                    name(o.graphicsMode().get().name()), o.ambientOcclusion().get(), o.mipmapLevels().get(),
+                    o.ambientOcclusion().get(), o.mipmapLevels().get(),
                     o.cutoutLeaves().get());
         }
 
@@ -77,13 +75,13 @@ public final class PerformanceModules {
             if (!renderPreset.is("Custom")) r = digits(renderPreset.get());
             if (!simPreset.is("Custom")) sd = digits(simPreset.get());
             Vals v = new Vals(r, sd, entity.f(), particles.get(), clouds.get(), shadows.get(), blend.i(), fps,
-                    graphics.get(), smooth.get(), mip.i(), fancyLeaves.get());
+                    smooth.get(), mip.i(), fancyLeaves.get());
             return switch (profile.get()) {
-                case "Quality" -> new Vals(16, 10, 1.5, "All", "Fancy", true, 2, fps, "Fancy", true, 4, true);
-                case "Balanced" -> new Vals(12, 8, 1.0, "Decreased", "Fast", true, 1, fps, "Fancy", true, 2, true);
-                case "Boost" -> new Vals(8, 6, 0.75, "Decreased", "Off", false, 1, fps, "Fast", true, 2, false);
-                case "Extreme" -> new Vals(6, 5, 0.5, "Minimal", "Off", false, 0, fps, "Fast", false, 0, false);
-                case "Potato" -> new Vals(4, 5, 0.5, "Minimal", "Off", false, 0, fps, "Fast", false, 0, false);
+                case "Quality" -> new Vals(16, 10, 1.5, "All", "Fancy", true, 2, fps, true, 4, true);
+                case "Balanced" -> new Vals(12, 8, 1.0, "Decreased", "Fast", true, 1, fps, true, 2, true);
+                case "Boost" -> new Vals(8, 6, 0.75, "Decreased", "Off", false, 1, fps, true, 2, false);
+                case "Extreme" -> new Vals(6, 5, 0.5, "Minimal", "Off", false, 0, fps, false, 0, false);
+                case "Potato" -> new Vals(4, 5, 0.5, "Minimal", "Off", false, 0, fps, false, 0, false);
                 default -> v;
             };
         }
@@ -98,7 +96,6 @@ public final class PerformanceModules {
             o.entityShadows().set(v.shadows());
             o.biomeBlendRadius().set(v.blend());
             o.framerateLimit().set(v.fps());
-            o.graphicsMode().set(GraphicsStatus.valueOf(v.gfx().toUpperCase()));
             o.ambientOcclusion().set(v.ao());
             o.mipmapLevels().set(v.mip());
             o.cutoutLeaves().set(v.leaves());

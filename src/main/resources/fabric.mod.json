@@ -7,7 +7,6 @@
   "authors": ["You"],
   "license": "MIT",
   "environment": "client",
-  "accessWidener": "winterpvp.accesswidener",
   "entrypoints": {
     "client": ["dev.winterpvp.WinterPvpClient"]
   },
