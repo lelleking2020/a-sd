@@ -9,6 +9,7 @@ import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.world.level.LightLayer;
 
 public final class PerformanceModules {
     private PerformanceModules() { }
@@ -22,6 +23,8 @@ public final class PerformanceModules {
         ModuleManager.register(new FpsCounter());
         ModuleManager.register(new MemoryUsage());
         ModuleManager.register(new PingDisplay());
+        ModuleManager.register(new CameraTweaks());
+        ModuleManager.register(new LightLevel());
     }
 
     // ------------------------------------------------------------------ Video tuner
@@ -246,6 +249,55 @@ public final class PerformanceModules {
             if (mc.player == null || mc.getConnection() == null) return "Ping: -";
             PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
             return info == null ? "Ping: -" : "Ping: " + info.getLatency() + " ms";
+        }
+    }
+
+    // ------------------------------------------------------------------ Camera & effects (Sodium-style video options)
+    public static class CameraTweaks extends Mod {
+        final Setting.Bool bobbing = add(new Setting.Bool("View Bobbing", false));
+        final Setting.Num fovFx = add(new Setting.Num("FOV Effects (sprint / speed)", 0f, 1f, 0.05f, 0.3f));
+        final Setting.Num screenFx = add(new Setting.Num("Distortion Effects (nausea / portal)", 0f, 1f, 0.05f, 0.2f));
+        private Boolean bBob;
+        private Double bFov, bScreen;
+        private boolean dirty = true;
+
+        CameraTweaks() {
+            super("Camera & Effects", "No view bobbing, calmer FOV changes and less screen distortion. Restored when disabled.", Category.PERFORMANCE);
+            for (Setting<?> s : settings) s.listen(() -> dirty = true);
+        }
+
+        private void apply() {
+            Options o = mc.options;
+            if (bBob == null) { bBob = o.bobView().get(); bFov = o.fovEffectScale().get(); bScreen = o.screenEffectScale().get(); }
+            o.bobView().set(bobbing.get());
+            o.fovEffectScale().set((double) fovFx.f());
+            o.screenEffectScale().set((double) screenFx.f());
+        }
+
+        private void restore() {
+            if (bBob == null) return;
+            Options o = mc.options;
+            o.bobView().set(bBob);
+            o.fovEffectScale().set(bFov);
+            o.screenEffectScale().set(bScreen);
+            bBob = null;
+            dirty = true;
+        }
+
+        @Override public void onTick() { if (dirty) { dirty = false; apply(); } }
+        @Override public void onEnable() { dirty = true; }
+        @Override public void onDisable() { restore(); }
+        @Override public void onShutdown() { restore(); }
+    }
+
+    // ------------------------------------------------------------------ Light level HUD
+    public static class LightLevel extends TextHud {
+        LightLevel() { super("Light Level", "Block and sky light at your feet (mob spawning check).", Category.PERFORMANCE, 6, 118); }
+
+        @Override protected String text() {
+            if (mc.player == null || mc.level == null) return "Light: -";
+            var pos = mc.player.blockPosition();
+            return "Light: " + mc.level.getBrightness(LightLayer.BLOCK, pos) + " block / " + mc.level.getBrightness(LightLayer.SKY, pos) + " sky";
         }
     }
 }

@@ -42,6 +42,7 @@ public abstract class Mod {
         enabled = v;
         if (v) onEnable(); else onDisable();
         Notifications.toggled(this, v);
+        dev.winterpvp.Sounds.toggle(v);
     }
 
     /** Used by the config loader: no callbacks fired. */

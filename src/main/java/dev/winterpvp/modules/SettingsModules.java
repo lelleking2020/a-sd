@@ -104,8 +104,8 @@ public final class SettingsModules {
 
     // ------------------------------------------------------------------ GUI layout
     public static class GuiLayout extends Mod {
-        public final Setting.Num width = add(new Setting.Num("GUI Width", 400, 720, 10, 560));
-        public final Setting.Num height = add(new Setting.Num("GUI Height", 260, 440, 10, 350));
+        public final Setting.Num width = add(new Setting.Num("GUI Width", 440, 760, 10, 640));
+        public final Setting.Num height = add(new Setting.Num("GUI Height", 280, 460, 10, 380));
         public final Setting.Num scale = add(new Setting.Num("GUI Scale", 0.8f, 1.3f, 0.05f, 1f));
         public final Setting.Num radius = add(new Setting.Num("Corner Radius", 0, 10, 1, 6));
         public final Setting.Num opacity = add(new Setting.Num("Panel Opacity", 0.5f, 1f, 0.05f, 0.97f));
@@ -137,6 +137,8 @@ public final class SettingsModules {
         public final Setting.Num snowAmount = add(new Setting.Num("Snow Amount", 20, 300, 10, 110));
         public final Setting.Num dim = add(new Setting.Num("Backdrop Darkness", 0f, 1f, 0.05f, 0.6f));
         public final Setting.Bool notifications = add(new Setting.Bool("Notifications", true));
+        public final Setting.Bool sounds = add(new Setting.Bool("Toggle Sounds", true));
+        public final Setting.Num volume = add(new Setting.Num("Sound Volume", 0f, 1f, 0.05f, 0.6f));
         public final Setting.Bool customMenu = add(new Setting.Bool("Custom Main Menu", false));
         public final Setting.Bool loadingScreen = add(new Setting.Bool("Animated Loading Screen", true));
         public final Setting.Bool remember = add(new Setting.Bool("Remember Last Tab", true));

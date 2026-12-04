@@ -2,6 +2,7 @@ package dev.winterpvp.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.winterpvp.Brand;
+import dev.winterpvp.Sounds;
 import dev.winterpvp.WinterPvpClient;
 import dev.winterpvp.module.Category;
 import dev.winterpvp.module.Config;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -25,19 +27,28 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The main menu. Tab 0 = Favorites, tabs 1..6 = categories. */
+/** The main menu: sidebar + stat cards + module card grid + per-module settings page. */
 public class ClickGuiScreen extends Screen {
     private static int lastTab = 1;
     private static final int ROW = 20;
+    private static final String[] TAB_SUB = {
+            "Your starred modules, all in one place",
+            "Combat utilities and fight overlays",
+            "Visual tweaks, effects and indicators",
+            "Settings that raise your FPS",
+            "HUD widgets and interface options",
+            "Theme, layout, profiles and branding",
+            "Quality-of-life extras"};
 
     private int tab;
+    private Mod page;
     private String search = "";
-    private float scroll, targetScroll;
+    private float scroll, targetScroll, savedScroll;
     private int contentH;
     private long lastNs = System.nanoTime();
     private final long openedAt = System.currentTimeMillis();
     private long closeAt, tabChangedAt;
-    private boolean closing;
+    private boolean closing, failed;
     private float frameDt;
     private final Snow snow = new Snow();
     private final List<Hit> hits = new ArrayList<>();
@@ -58,7 +69,7 @@ public class ClickGuiScreen extends Screen {
 
     public ClickGuiScreen() {
         super(Component.literal(Brand.NAME));
-        tab = SettingsModules.EFFECTS.remember.get() ? lastTab : 1;
+        tab = SettingsModules.EFFECTS.remember.get() ? Math.max(0, Math.min(6, lastTab)) : 1;
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -75,15 +86,32 @@ public class ClickGuiScreen extends Screen {
         return switch (SettingsModules.LAYOUT.shape.get()) {
             case "Pill" -> h / 2;
             case "Square" -> 0;
-            default -> 3;
+            default -> 4;
         };
     }
 
     private boolean inList(double my) { return my >= listTop && my < listBottom; }
 
+    private void openPage(Mod m) {
+        if (m == null) return;
+        savedScroll = targetScroll;
+        page = m;
+        scroll = 0; targetScroll = 0;
+        tabChangedAt = System.currentTimeMillis();
+        Sounds.play(0.9f);
+    }
+
+    private void closePage() {
+        page = null;
+        scroll = savedScroll; targetScroll = savedScroll;
+        tabChangedAt = System.currentTimeMillis();
+        Sounds.play(0.9f);
+    }
+
     // ------------------------------------------------------------------ render
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
+        if (failed) { minecraft.setScreen(null); return; }
         var L = SettingsModules.LAYOUT;
         long nowNs = System.nanoTime();
         float speed = L.speed.f();
@@ -99,8 +127,26 @@ public class ClickGuiScreen extends Screen {
             open = Math.min(1f, (System.currentTimeMillis() - openedAt) / dur);
         }
         float e = 1f - (1f - open) * (1f - open) * (1f - open);
-        try { renderInner(g, mx, my, e); }
-        finally { Draw.fade = 1f; }
+        try {
+            renderInner(g, mx, my, e);
+        } catch (Throwable t) {
+            // never take the whole game down because of a menu bug
+            failed = true;
+            WinterPvpClient.LOGGER.error("Menu render failed", t);
+        } finally {
+            Draw.fade = 1f;
+            try { g.disableScissor(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private String pingText() {
+        try {
+            if (minecraft.player == null || minecraft.getConnection() == null) return "-";
+            PlayerInfo i = minecraft.getConnection().getPlayerInfo(minecraft.player.getUUID());
+            return i == null ? "-" : i.getLatency() + " ms";
+        } catch (Throwable t) {
+            return "-";
+        }
     }
 
     private void renderInner(GuiGraphics g, int mx, int my, float e) {
@@ -136,56 +182,133 @@ public class ClickGuiScreen extends Screen {
         Draw.rounded(g, px, py, pw, ph, r, Theme.panel());
         if (L.topLine.get()) Draw.accentFill(g, px + r, py, Math.max(0, pw - 2 * r), 2);
 
-        // sidebar
+        // ---- sidebar
         Draw.rounded(g, px, py, sidew, ph, r, Theme.sidebar());
         Draw.rect(g, px + sidew - Math.max(r, 1), py, Math.max(r, 1), ph, Theme.sidebar());
-        Draw.snowflake(g, px + 16, py + 17, 5, accent);
-        Draw.text(g, Brand.NAME, px + 28, py + 9, Theme.TEXT);
-        Draw.text(g, Brand.TAGLINE, px + 28, py + 20, Theme.SUB);
-        drawTabs(g, mx, my);
+        Draw.rect(g, px + sidew - 1, py + 8, 1, ph - 16, 0x14FFFFFF);
+        int lcx = px + 22, lcy = py + 24;
+        Draw.rounded(g, lcx - 10, lcy - 10, 20, 20, 10, Draw.gradColor(lcx, lcy));
+        Draw.snowflake(g, lcx, lcy, 5, 0xFFFFFFFF);
+        Draw.text(g, Brand.NAME, px + 38, py + 15, Theme.TEXT);
+        Draw.textScaled(g, "CLIENT V" + Brand.VERSION, px + 38, py + 27, accent, 0.75f, false);
 
-        int hbY = py + ph - 46;
-        boolean hbHover = Draw.in(mx, my, px + 10, hbY, sidew - 20, 18);
-        Draw.rounded(g, px + 10, hbY, sidew - 20, 18, shapeR(18), Draw.alpha(Draw.gradColor(px + sidew / 2, hbY), hbHover ? 0xB0 : 0x70));
-        Draw.centered(g, "HUD Designer", px + sidew / 2, hbY + 5, Theme.TEXT);
-        hits.add(new Hit(px + 10, hbY, sidew - 20, 18, false, (b, a, c) -> minecraft.setScreen(new HudEditorScreen(this))));
-        Draw.text(g, "RShift: close", px + 10, py + ph - 20, Theme.SUB);
+        int ty = py + 48;
+        for (int i = 0; i < 7; i++) {
+            if (i == 5) {
+                Draw.textScaled(g, "SYSTEM", px + 14, ty + 3, Theme.SUB, 0.7f, false);
+                ty += 14;
+            }
+            drawTab(g, i, ty, mx, my);
+            ty += 23;
+        }
 
-        // header
-        int cx = px + sidew + 10, cw = pw - sidew - 20;
-        String title = search.isEmpty() ? tabName(tab) : "Search results";
-        Draw.text(g, title, cx, py + 14, Theme.TEXT);
-        Draw.accentFill(g, cx, py + 25, Draw.width(title), 1);
+        // user card
+        int ucY = py + ph - 38;
+        Draw.rounded(g, px + 8, ucY, sidew - 16, 28, shapeR(28), Theme.card());
+        String user = "Player";
+        try { user = minecraft.getUser().getName(); } catch (Throwable ignored) { }
+        Draw.rounded(g, px + 14, ucY + 6, 16, 16, 8, Draw.alpha(accent, 0x55));
+        Draw.centered(g, user.isEmpty() ? "P" : user.substring(0, 1).toUpperCase(Locale.ROOT), px + 22, ucY + 10, Theme.TEXT);
+        Draw.text(g, Draw.trim(user, sidew - 50), px + 36, ucY + 6, Theme.TEXT);
+        Draw.textScaled(g, "RShift: close", px + 36, ucY + 17, Theme.SUB, 0.75f, false);
 
-        int sbw = Math.min(170, cw - 100), sbx = cx + cw - sbw;
-        Draw.rounded(g, sbx, py + 8, sbw, 20, shapeR(20), Theme.card());
+        // ---- header
+        int cx = px + sidew + 12, cw = pw - sidew - 24;
+        int hy = py + 10;
+        int sbw = Math.min(130, cw / 3), sbx = cx + cw - sbw;
+        Draw.rounded(g, sbx, hy, sbw, 18, shapeR(18), Theme.card());
         boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
-        if (search.isEmpty()) Draw.text(g, "Search all modules...", sbx + 8, py + 14, Theme.SUB);
-        else Draw.text(g, Draw.trim(search, sbw - 20) + (blink ? "_" : ""), sbx + 8, py + 14, Theme.TEXT);
-        hits.add(new Hit(sbx, py + 8, sbw, 20, false, (b, a, c) -> { if (b == 1) search = ""; }));
+        if (search.isEmpty()) Draw.text(g, "Search...", sbx + 8, hy + 5, Theme.SUB);
+        else Draw.text(g, Draw.trim(search, sbw - 20) + (blink ? "_" : ""), sbx + 8, hy + 5, Theme.TEXT);
+        hits.add(new Hit(sbx, hy, sbw, 18, false, (b, a, c) -> { if (b == 1) search = ""; }));
 
-        // module list
-        listTop = py + 36;
-        listBottom = py + ph - 22;
-        List<Mod> mods = visibleMods();
+        int hbw = 80, hbx = sbx - hbw - 6;
+        boolean hbHover = Draw.in(mx, my, hbx, hy, hbw, 18);
+        Draw.rounded(g, hbx, hy, hbw, 18, shapeR(18), Draw.alpha(Draw.gradColor(hbx + hbw / 2, hy), hbHover ? 0xFF : 0xB8));
+        Draw.centered(g, "HUD Designer", hbx + hbw / 2, hy + 5, 0xFFFFFFFF);
+        hits.add(new Hit(hbx, hy, hbw, 18, false, (b, a, c) -> { Sounds.play(1.0f); minecraft.setScreen(new HudEditorScreen(this)); }));
+
+        int active = 0, total = 0, favs = 0;
+        for (Mod m : ModuleManager.ALL) {
+            if (m.favorite) favs++;
+            if (m.toggleable) { total++; if (m.isEnabled()) active++; }
+        }
+        String[] chips = {
+                "Res: " + minecraft.getWindow().getWidth() + "x" + minecraft.getWindow().getHeight(),
+                active + " active"};
+        int chipX = cx;
+        for (String s : chips) {
+            int cwid = Draw.width(s) + 14;
+            if (chipX + cwid > hbx - 6) break;
+            Draw.rounded(g, chipX, hy, cwid, 18, 9, Theme.card());
+            Draw.rounded(g, chipX + 5, hy + 7, 4, 4, 2, 0xFF4ADE80);
+            Draw.text(g, s, chipX + 12, hy + 5, Theme.SUB);
+            chipX += cwid + 6;
+        }
+
+        // ---- hero
+        int heroY = py + 38;
+        String title = page != null ? page.name : search.isEmpty() ? tabName(tab) : "Search results";
+        String sub = page != null ? page.description : search.isEmpty() ? TAB_SUB[tab] : "Matching module names and descriptions";
+        int titleW = page != null ? cw - 130 : cw;
+        Draw.textScaled(g, Draw.trim(title, (int) (titleW / 1.5f)), cx, heroY, Theme.TEXT, 1.5f, true);
+        Draw.text(g, Draw.trim(sub, titleW), cx, heroY + 18, Theme.SUB);
+        if (page != null) {
+            final Mod pm = page;
+            int bkw = 52, bkx = cx + cw - bkw;
+            boolean bh2 = Draw.in(mx, my, bkx, heroY, bkw, 18);
+            Draw.rounded(g, bkx, heroY, bkw, 18, shapeR(18), bh2 ? Theme.cardHover() : Theme.card());
+            Draw.centered(g, "< Back", bkx + bkw / 2, heroY + 5, Theme.TEXT);
+            hits.add(new Hit(bkx, heroY, bkw, 18, false, (b, a, c) -> closePage()));
+            if (pm.toggleable) {
+                pm.toggleAnim += ((pm.isEnabled() ? 1f : 0f) - pm.toggleAnim) * Math.min(1f, frameDt * 14f);
+                int tx = bkx - 32;
+                Draw.toggle(g, tx, heroY + 4, pm.toggleAnim);
+                hits.add(new Hit(tx - 4, heroY, 30, 18, false, (b, a, c) -> pm.toggle()));
+            }
+        }
+
+        // ---- stat cards
+        int top = heroY + 32;
+        if (page == null && ph >= 330) {
+            String[][] stats = {
+                    {"ACTIVE MODULES", String.valueOf(active)},
+                    {"FAVORITES", String.valueOf(favs)},
+                    {"FPS", String.valueOf(minecraft.getFps())},
+                    {"PING", pingText()}};
+            int gap = 6, sw = (cw - 3 * gap) / 4;
+            for (int i = 0; i < 4; i++) {
+                int sx = cx + i * (sw + gap);
+                Draw.rounded(g, sx, top, sw, 32, shapeR(32) > 8 ? 8 : Math.max(2, r - 1), Theme.card());
+                Draw.textScaled(g, stats[i][0], sx + 8, top + 6, Theme.SUB, 0.7f, false);
+                Draw.textScaled(g, stats[i][1], sx + 8, top + 16, i >= 2 ? 0xFF4ADE80 : Theme.TEXT, 1.25f, true);
+            }
+            top += 40;
+        }
+
+        // ---- content
+        listTop = top;
+        listBottom = py + ph - 26;
         float maxScroll = Math.max(0, contentH - (listBottom - listTop));
         targetScroll = Math.max(0, Math.min(maxScroll, targetScroll));
         scroll += (targetScroll - scroll) * Math.min(1f, frameDt * 16f);
 
         float tabT = tabChangedAt == 0 ? 1f : Math.min(1f, (System.currentTimeMillis() - tabChangedAt) / (200f / L.speed.f()));
         float te = 1f - (1f - tabT) * (1f - tabT) * (1f - tabT);
-        int slide = Math.round((1f - te) * 16f);
+        int slide = Math.round((1f - te) * 14f);
         float prevFade = Draw.fade;
         Draw.fade = prevFade * te;
 
         g.enableScissor(cx - 4, listTop, cx + cw + 4, listBottom);
         int startY = listTop - Math.round(scroll);
-        int y = startY;
-        for (Mod m : mods) y = drawModule(g, m, cx + slide, y, cw - slide, mx, my, accent) + L.spacing.i();
-        contentH = y - startY;
+        if (page != null) {
+            contentH = drawPage(g, page, cx + slide, startY, cw - slide, mx, my);
+        } else {
+            contentH = drawGrid(g, visibleMods(), cx + slide, startY, cw - slide, mx, my);
+        }
         g.disableScissor();
 
-        if (mods.isEmpty()) {
+        if (page == null && visibleMods().isEmpty()) {
             String msg = tab == 0 && search.isEmpty() ? "No favorites yet - click the star on any module" : "No modules found";
             Draw.centered(g, msg, cx + cw / 2, listTop + 30, Theme.SUB);
         }
@@ -193,20 +316,13 @@ public class ClickGuiScreen extends Screen {
 
         if (maxScroll > 0) {
             int trackH = listBottom - listTop;
-            int barH = Math.max(16, (int) (trackH * (trackH / (float) contentH)));
+            int barH = Math.max(16, (int) (trackH * (trackH / (float) Math.max(1, contentH))));
             int barY = listTop + (int) ((trackH - barH) * (scroll / maxScroll));
             Draw.accentFill(g, cx + cw + 4, barY, 3, barH);
         }
         if (L.footer.get()) {
-            int on = 0, tot = 0, fav = 0;
-            for (Mod m : ModuleManager.ALL) {
-                if (m.favorite) fav++;
-                if (m.toggleable) { tot++; if (m.isEnabled()) on++; }
-            }
-            Draw.text(g, "Click: toggle   Right click: settings", cx, py + ph - 14, Theme.SUB);
-            Draw.right(g, on + "/" + tot + " on   " + fav + " fav   " + minecraft.getFps() + " FPS", cx + cw, py + ph - 14, Theme.SUB);
-        } else {
-            Draw.text(g, "Left click: toggle   Right click / arrow: settings   Star: favorite", cx, py + ph - 14, Theme.SUB);
+            Draw.text(g, page != null ? "Esc: back" : "Click: toggle   Right click / arrow: settings   Star: favorite", cx, py + ph - 16, Theme.SUB);
+            Draw.right(g, active + "/" + total + " on   " + favs + " fav", cx + cw, py + ph - 16, Theme.SUB);
         }
     }
 
@@ -218,11 +334,11 @@ public class ClickGuiScreen extends Screen {
                 if (m.name.toLowerCase(Locale.ROOT).contains(q) || m.description.toLowerCase(Locale.ROOT).contains(q)) out.add(m);
             return out;
         }
-        if (tab == 0) {
+        if (tab <= 0) {
             for (Mod m : ModuleManager.ALL) if (m.favorite) out.add(m);
             return sorted(out);
         }
-        return sorted(ModuleManager.in(Category.values()[tab - 1]));
+        return sorted(ModuleManager.in(Category.values()[Math.min(tab, 6) - 1]));
     }
 
     private List<Mod> sorted(List<Mod> in) {
@@ -235,101 +351,131 @@ public class ClickGuiScreen extends Screen {
         return out;
     }
 
-    private void drawTabs(GuiGraphics g, int mx, int my) {
+    private void drawTab(GuiGraphics g, int i, int y, int mx, int my) {
         int accent = Theme.accent();
-        int ic = SettingsModules.LAYOUT.iconSize.i();
-        int y = py + 40;
-        for (int i = 0; i < 7; i++) {
-            boolean sel = i == tab && search.isEmpty();
-            boolean hov = Draw.in(mx, my, px + 8, y, sidew - 16, 22);
-            if (sel) {
-                Draw.rounded(g, px + 8, y, sidew - 16, 22, shapeR(22), Draw.alpha(Draw.gradColor(px + sidew / 2, y), 0x40));
-                Draw.accentFill(g, px + 8, y + 5, 2, 12);
-            } else if (hov) {
-                Draw.rounded(g, px + 8, y, sidew - 16, 22, shapeR(22), 0x18FFFFFF);
+        int tx = px + 8, tw = sidew - 16, th = 20;
+        boolean sel = i == tab && search.isEmpty() && page == null || (i == tab && page != null);
+        boolean hov = Draw.in(mx, my, tx, y, tw, th);
+        if (sel) Draw.rounded(g, tx, y, tw, th, shapeR(th), Draw.gradColor(tx + tw / 2, y));
+        else if (hov) Draw.rounded(g, tx, y, tw, th, shapeR(th), 0x18FFFFFF);
+        Icons.draw(g, i, tx + 11, y + 10, sel ? 0xFFFFFFFF : Theme.SUB);
+        String name = tabName(i);
+        Draw.text(g, name, tx + 22, y + 6, sel ? 0xFFFFFFFF : hov ? Theme.TEXT : Theme.SUB);
+        if (i > 0) {
+            int on = 0;
+            for (Mod m : ModuleManager.in(Category.values()[i - 1])) if (m.toggleable && m.isEnabled()) on++;
+            String cnt = String.valueOf(on);
+            int cw2 = Draw.width(cnt) + 8, cx2 = tx + tw - 4 - cw2;
+            if (on > 0 && tx + 22 + Draw.width(name) + 6 < cx2) {
+                Draw.rounded(g, cx2, y + 4, cw2, 12, 6, sel ? 0x40FFFFFF : Draw.alpha(accent, 0x55));
+                Draw.centered(g, cnt, cx2 + cw2 / 2, y + 6, Theme.TEXT);
             }
-            int icx = px + 14 + ic, icy = y + 11;
-            Draw.rounded(g, icx - ic, icy - ic, 2 * ic, 2 * ic, ic, Draw.alpha(sel ? accent : Theme.SUB, sel ? 0x40 : 0x22));
-            Icons.draw(g, i, icx, icy, sel ? 0xFFFFFFFF : Theme.SUB);
-            String name = tabName(i);
-            int textX = px + 22 + 2 * ic;
-            Draw.text(g, name, textX, y + 7, sel ? Theme.TEXT : Theme.SUB);
-            if (i > 0) {
-                int on = 0, tot = 0;
-                for (Mod m : ModuleManager.in(Category.values()[i - 1])) if (m.toggleable) { tot++; if (m.isEnabled()) on++; }
-                String cnt = String.valueOf(on);
-                if (on > 0 && textX + Draw.width(name) + Draw.width(cnt) + 14 < px + sidew - 8) {
-                    int cw2 = Draw.width(cnt) + 8, cx2 = px + sidew - 12 - cw2;
-                    Draw.rounded(g, cx2, y + 5, cw2, 12, 6, Draw.alpha(accent, 0x55));
-                    Draw.centered(g, cnt, cx2 + cw2 / 2, y + 7, Theme.TEXT);
-                }
-            }
-            final int idx = i;
-            hits.add(new Hit(px + 8, y, sidew - 16, 22, false, (bt, a2, c2) -> {
-                tab = idx; search = ""; targetScroll = 0; scroll = 0;
-                tabChangedAt = System.currentTimeMillis();
-                lastTab = idx;
-            }));
-            y += 24;
         }
+        final int idx = i;
+        hits.add(new Hit(tx, y, tw, th, false, (bt, a, c) -> {
+            tab = idx; search = ""; page = null; targetScroll = 0; scroll = 0;
+            tabChangedAt = System.currentTimeMillis();
+            lastTab = idx;
+            Sounds.play(1.1f);
+        }));
     }
 
     private static boolean hasBind(Mod m) { return m.keyMapping != null && m.toggleable; }
 
-    private int drawModule(GuiGraphics g, Mod m, int x, int y, int w, int mx, int my, int accent) {
+    private static String[] wrap2(String s, int w1, int w2) {
+        if (Draw.width(s) <= w1) return new String[]{s, ""};
+        String[] words = s.split(" ");
+        StringBuilder a = new StringBuilder();
+        int i = 0;
+        while (i < words.length) {
+            String next = a.length() == 0 ? words[i] : a + " " + words[i];
+            if (Draw.width(next) > w1) break;
+            a = new StringBuilder(next);
+            i++;
+        }
+        if (a.length() == 0) return new String[]{Draw.trim(s, w1), ""};
+        StringBuilder b = new StringBuilder();
+        for (; i < words.length; i++) b.append(b.length() == 0 ? "" : " ").append(words[i]);
+        return new String[]{a.toString(), Draw.trim(b.toString(), w2)};
+    }
+
+    /** Module card grid. Returns content height. */
+    private int drawGrid(GuiGraphics g, List<Mod> mods, int x, int startY, int w, int mx, int my) {
+        var L = SettingsModules.LAYOUT;
+        int gap = Math.max(5, L.spacing.i());
+        int cols = Math.max(1, (w + gap) / (150 + gap));
+        int cardW = (w - (cols - 1) * gap) / cols;
+        int cardH = 58;
+        int accent = Theme.accent();
+        int n = mods.size();
+        for (int i = 0; i < n; i++) {
+            int col = i % cols, row = i / cols;
+            drawCard(g, mods.get(i), x + col * (cardW + gap), startY + row * (cardH + gap), cardW, cardH, mx, my, accent);
+        }
+        int rows = (n + cols - 1) / cols;
+        return rows == 0 ? 0 : rows * (cardH + gap) - gap;
+    }
+
+    private void drawCard(GuiGraphics g, Mod m, int x, int y, int w, int h, int mx, int my, int accent) {
         var L = SettingsModules.LAYOUT;
         float k = Math.min(1f, frameDt * 14f);
-        float expandTarget = m.expanded ? 1f : 0f;
-        m.expandAnim += (expandTarget - m.expandAnim) * k;
-        if (Math.abs(m.expandAnim - expandTarget) < 0.005f) m.expandAnim = expandTarget;
         m.toggleAnim += ((m.isEnabled() ? 1f : 0f) - m.toggleAnim) * k;
-
-        boolean desc = L.descriptions.get();
-        int rowH = desc ? 30 : 22;
-        int n = m.settings.size() + (hasBind(m) ? 1 : 0);
-        int setH = n == 0 ? 0 : n * ROW + 8;
-        int extra = Math.round(setH * m.expandAnim);
-        int cardH = rowH + extra;
-
-        boolean hover = Draw.in(mx, my, x, y, w, rowH) && inList(my);
+        boolean hover = Draw.in(mx, my, x, y, w, h) && inList(my);
         m.hoverAnim += ((hover ? 1f : 0f) - m.hoverAnim) * k;
-        int grow = L.hoverFx.get() ? Math.round(m.hoverAnim * 2f) : 0;
-        int r = Math.max(0, L.radius.i() - 1);
-        Draw.rounded(g, x - grow, y, w + 2 * grow, cardH, r, Draw.mix(Theme.card(), Theme.cardHover(), m.hoverAnim));
+        int grow = L.hoverFx.get() ? Math.round(m.hoverAnim * 1.5f) : 0;
+        int r = Math.max(2, L.radius.i());
+        int cx = x - grow, cy = y - grow, cw = w + 2 * grow, ch = h + 2 * grow;
+        if (m.toggleable && m.toggleAnim > 0.02f) {
+            Draw.rounded(g, cx - 1, cy - 1, cw + 2, ch + 2, r + 1, Draw.alpha(Draw.gradColor(x + w / 2, y), Math.round(0xA0 * m.toggleAnim)));
+        } else {
+            Draw.rounded(g, cx - 1, cy - 1, cw + 2, ch + 2, r + 1, 0x14FFFFFF);
+        }
+        Draw.rounded(g, cx, cy, cw, ch, r, Draw.mix(Theme.card(), Theme.cardHover(), m.hoverAnim));
         if (L.tint.get() && m.toggleable && m.toggleAnim > 0.02f) {
-            Draw.rounded(g, x - grow, y, w + 2 * grow, rowH, r, Draw.alpha(Draw.gradColor(x + w / 2, y), Math.round(0x26 * m.toggleAnim)));
+            Draw.rounded(g, cx, cy, cw, ch, r, Draw.alpha(Draw.gradColor(x + w / 2, y), Math.round(0x22 * m.toggleAnim)));
         }
-        if (m.toggleable && m.isEnabled()) Draw.accentFill(g, x - grow, y + 6, 2, rowH - 12);
+        // icon badge
+        int ib = 18;
+        Draw.rounded(g, x + 8, y + 8, ib, ib, 5, Draw.alpha(accent, m.isEnabled() ? 0x60 : 0x30));
+        Icons.draw(g, m.category.ordinal() + 1, x + 8 + ib / 2, y + 8 + ib / 2, m.isEnabled() ? 0xFFFFFFFF : Theme.SUB);
+        int nameMax = w - 32 - (m.toggleable ? 34 : 10);
+        Draw.text(g, Draw.trim(m.name, nameMax), x + 32, y + 13, m.isEnabled() ? Theme.TEXT : 0xFFC4C4D4);
+        if (m.toggleable) Draw.toggle(g, x + w - 30, y + 11, m.toggleAnim);
 
-        int nameY = desc ? y + 6 : y + (rowH - 8) / 2;
-        Draw.text(g, m.name, x + 10, nameY, m.isEnabled() ? Theme.TEXT : 0xFFB9B9C9);
-        if (desc) Draw.text(g, Draw.trim(m.description, w - 112), x + 10, y + 17, Theme.SUB);
+        String[] d = wrap2(m.description, w - 16, w - 46);
+        Draw.textScaled(g, d[0], x + 8, y + 31, Theme.SUB, 0.85f, false);
+        if (!d[1].isEmpty()) Draw.textScaled(g, d[1], x + 8, y + 41, Theme.SUB, 0.85f, false);
 
-        int toggleX = x + w - 34;
-        if (m.toggleable) Draw.toggle(g, toggleX, y + (rowH - 10) / 2, m.toggleAnim);
-        int chevX = m.toggleable ? x + w - 54 : x + w - 22;
-        if (n > 0) Draw.chevron(g, chevX, y + rowH / 2 - 3, m.expanded, Theme.SUB);
-        int starX = chevX - 20;
-        Draw.star(g, starX, y + rowH / 2 - 3, m.favorite ? 0xFFFACC15 : Draw.alpha(Theme.SUB, 0x80));
+        int n = m.settings.size() + (hasBind(m) ? 1 : 0);
+        int starX = x + w - 15, chevX = x + w - 29, by = y + h - 13;
+        if (n > 0) Draw.chevron(g, chevX, by + 1, false, Theme.SUB);
+        Draw.star(g, starX, by, m.favorite ? 0xFFFACC15 : Draw.alpha(Theme.SUB, 0x80));
 
-        final int rh = rowH;
-        hits.add(new Hit(x, y, w, rh, true, (b, a, c) -> {
+        hits.add(new Hit(x, y, w, h, true, (b, a, c) -> {
             if (b == 0 && m.toggleable) m.toggle();
-            else if (!m.settings.isEmpty() || hasBind(m)) m.expanded = !m.expanded;
+            else if (n > 0) openPage(m);
         }));
-        if (n > 0) hits.add(new Hit(chevX - 5, y, 20, rh, true, (b, a, c) -> m.expanded = !m.expanded));
-        hits.add(new Hit(starX - 4, y, 16, rh, true, (b, a, c) -> m.favorite = !m.favorite));
+        if (n > 0) hits.add(new Hit(chevX - 5, by - 3, 14, 16, true, (b, a, c) -> openPage(m)));
+        hits.add(new Hit(starX - 4, by - 3, 14, 16, true, (b, a, c) -> {
+            m.favorite = !m.favorite;
+            Sounds.play(m.favorite ? 1.5f : 0.8f);
+        }));
+    }
 
-        if (extra > 2) {
-            g.enableScissor(x, y + rowH, x + w, y + rowH + extra);
-            Draw.rounded(g, x + 4, y + rowH, w - 8, Math.max(0, extra - 4), Math.max(0, r - 1), 0x30000000);
-            int sy = y + rowH + 4;
-            boolean active = m.expandAnim > 0.9f;
-            for (Setting<?> s : m.settings) { drawSetting(g, s, x, sy, w, mx, my, active); sy += ROW; }
-            if (hasBind(m)) drawBind(g, m, x, sy, w, mx, my, active);
-            g.disableScissor();
+    /** Settings page of one module. Returns content height. */
+    private int drawPage(GuiGraphics g, Mod m, int x, int startY, int w, int mx, int my) {
+        int n = m.settings.size() + (hasBind(m) ? 1 : 0);
+        int total = n * ROW + 8;
+        int r = Math.max(2, SettingsModules.LAYOUT.radius.i());
+        Draw.rounded(g, x, startY, w, total, r, Theme.card());
+        if (n == 0) {
+            Draw.centered(g, "This module has no settings", x + w / 2, startY + 14, Theme.SUB);
+            return 30;
         }
-        return y + cardH;
+        int sy = startY + 4;
+        for (Setting<?> s : m.settings) { drawSetting(g, s, x, sy, w, mx, my, true); sy += ROW; }
+        if (hasBind(m)) drawBind(g, m, x, sy, w, mx, my, true);
+        return total;
     }
 
     private float animTo(Setting<?> s, float target) {
@@ -362,7 +508,7 @@ public class ClickGuiScreen extends Screen {
             Draw.toggle(g, rx - 22, y + 4, animTo(b, b.get() ? 1f : 0f));
             if (active) hits.add(new Hit(x + 6, y, w - 12, ROW, true, (bt, a, c) -> b.toggle()));
         } else if (s instanceof Setting.Num n) {
-            int tw = 100, tx = rx - tw;
+            int tw = 110, tx = rx - tw;
             Draw.text(g, n.name, lx, y + 6, Theme.TEXT);
             Draw.right(g, n.display(), tx - 8, y + 6, Theme.SUB);
             Draw.rounded(g, tx, y + 8, tw, 4, 2, Theme.OFF);
@@ -469,7 +615,8 @@ public class ClickGuiScreen extends Screen {
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (h.in(mx, my) && (!h.clipped() || inList(my))) {
-                h.handler().click(event.button(), mx, my);
+                try { h.handler().click(event.button(), mx, my); }
+                catch (Throwable t) { WinterPvpClient.LOGGER.error("Menu click failed", t); }
                 return true;
             }
         }
@@ -509,6 +656,7 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (page != null) { closePage(); return true; }
             if (!search.isEmpty()) { search = ""; return true; }
             requestClose();
             return true;
@@ -533,6 +681,7 @@ public class ClickGuiScreen extends Screen {
         }
         if (listening != null) return true;
         if (cp >= 32 && cp != 127 && search.length() < 24) {
+            if (page != null) { page = null; scroll = 0; }
             search += Character.toString(cp);
             targetScroll = 0;
             return true;

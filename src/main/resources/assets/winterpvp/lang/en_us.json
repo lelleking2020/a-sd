@@ -58,5 +58,7 @@
   "key.winterpvp.toggle.hit_sound": "Toggle Hit Sound",
   "key.winterpvp.toggle.kill_death_stats": "Toggle Kill / Death Stats",
   "key.winterpvp.toggle.combat_timer": "Toggle Combat Timer",
-  "key.winterpvp.toggle.auto_gg": "Toggle Auto GG"
+  "key.winterpvp.toggle.auto_gg": "Toggle Auto GG",
+  "key.winterpvp.toggle.camera_effects": "Toggle Camera & Effects",
+  "key.winterpvp.toggle.light_level": "Toggle Light Level"
 }
