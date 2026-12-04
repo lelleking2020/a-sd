@@ -15,6 +15,7 @@ public final class PerformanceModules {
 
     public static void register() {
         ModuleManager.register(new VideoTuner());
+        ModuleManager.register(new ReducedEffects());
         ModuleManager.register(new UnfocusedSaver());
         ModuleManager.register(new DisableVsync());
         ModuleManager.register(new FpsCounter());
@@ -24,15 +25,18 @@ public final class PerformanceModules {
 
     // ------------------------------------------------------------------ Video tuner
     public static class VideoTuner extends Mod {
-        final Setting.Mode preset = add(new Setting.Mode("Preset", "Custom", "Custom", "Balanced", "Boost", "Extreme"));
+        final Setting.Mode profile = add(new Setting.Mode("Performance Profile", "Custom", "Custom", "Quality", "Balanced", "Boost", "Extreme", "Potato"));
+        final Setting.Mode renderPreset = add(new Setting.Mode("Render Distance Preset", "Custom", "Custom", "Tiny (6)", "Short (8)", "Normal (12)", "Far (16)", "Ultra (24)"));
+        final Setting.Mode simPreset = add(new Setting.Mode("Simulation Distance Preset", "Custom", "Custom", "Minimum (5)", "Low (6)", "Normal (8)", "High (12)"));
+        final Setting.Mode graphicsPreset = add(new Setting.Mode("Graphics Preset", "Custom", "Custom", "Fast", "Balanced", "Fancy"));
         final Setting.Num render = add(new Setting.Num("Render Distance", 2, 32, 1, 12));
         final Setting.Num sim = add(new Setting.Num("Simulation Distance", 5, 32, 1, 8));
-        final Setting.Num entity = add(new Setting.Num("Entity Distance", 0.5f, 5f, 0.25f, 1f));
-        final Setting.Mode particles = add(new Setting.Mode("Particles", "Decreased", "All", "Decreased", "Minimal"));
+        final Setting.Num entity = add(new Setting.Num("Entity Render Distance", 0.5f, 5f, 0.25f, 1f));
+        final Setting.Mode particles = add(new Setting.Mode("Particle Preset", "Decreased", "All", "Decreased", "Minimal"));
         final Setting.Mode clouds = add(new Setting.Mode("Clouds", "Fast", "Off", "Fast", "Fancy"));
         final Setting.Bool shadows = add(new Setting.Bool("Entity Shadows", true));
         final Setting.Num blend = add(new Setting.Num("Biome Blend", 0, 7, 1, 1));
-        final Setting.Num maxFps = add(new Setting.Num("Max FPS (260 = unlimited)", 30, 260, 10, 260));
+        final Setting.Num maxFps = add(new Setting.Num("FPS Limit (260 = unlimited)", 30, 260, 10, 260));
 
         private record Vals(int render, int sim, double entity, String particles, String clouds, boolean shadows, int blend, int fps) { }
 
@@ -40,7 +44,7 @@ public final class PerformanceModules {
         private boolean dirty = true;
 
         VideoTuner() {
-            super("Video Tuner", "Tune render settings or pick an FPS preset. Restored when disabled.", Category.PERFORMANCE);
+            super("Video Tuner", "FPS limit, distance, graphics and particle presets. Restored when disabled.", Category.PERFORMANCE);
             for (Setting<?> s : settings) s.listen(() -> dirty = true);
         }
 
@@ -55,13 +59,29 @@ public final class PerformanceModules {
             return enumName.charAt(0) + enumName.substring(1).toLowerCase();
         }
 
+        private static int digits(String s) {
+            int a = s.indexOf('('), b = s.indexOf(')');
+            return Integer.parseInt(s.substring(a + 1, b));
+        }
+
         private Vals wanted() {
             int fps = maxFps.i();
-            return switch (preset.get()) {
+            Vals v = new Vals(render.i(), sim.i(), entity.f(), particles.get(), clouds.get(), shadows.get(), blend.i(), fps);
+            switch (graphicsPreset.get()) {
+                case "Fast" -> v = new Vals(v.render(), v.sim(), v.entity(), v.particles(), "Off", false, 0, fps);
+                case "Balanced" -> v = new Vals(v.render(), v.sim(), v.entity(), v.particles(), "Fast", true, 1, fps);
+                case "Fancy" -> v = new Vals(v.render(), v.sim(), v.entity(), v.particles(), "Fancy", true, 3, fps);
+                default -> { }
+            }
+            if (!renderPreset.is("Custom")) v = new Vals(digits(renderPreset.get()), v.sim(), v.entity(), v.particles(), v.clouds(), v.shadows(), v.blend(), fps);
+            if (!simPreset.is("Custom")) v = new Vals(v.render(), digits(simPreset.get()), v.entity(), v.particles(), v.clouds(), v.shadows(), v.blend(), fps);
+            return switch (profile.get()) {
+                case "Quality" -> new Vals(16, 10, 1.5, "All", "Fancy", true, 2, fps);
                 case "Balanced" -> new Vals(12, 8, 1.0, "Decreased", "Fast", true, 1, fps);
                 case "Boost" -> new Vals(8, 6, 0.75, "Decreased", "Off", false, 1, fps);
                 case "Extreme" -> new Vals(6, 5, 0.5, "Minimal", "Off", false, 0, fps);
-                default -> new Vals(render.i(), sim.i(), entity.f(), particles.get(), clouds.get(), shadows.get(), blend.i(), fps);
+                case "Potato" -> new Vals(4, 5, 0.5, "Minimal", "Off", false, 0, fps);
+                default -> v;
             };
         }
 
@@ -90,6 +110,42 @@ public final class PerformanceModules {
         }
 
         @Override public void onEnable() { dirty = true; }
+        @Override public void onDisable() { restore(); }
+        @Override public void onShutdown() { restore(); }
+    }
+
+    // ------------------------------------------------------------------ Reduced visual effects
+    public static class ReducedEffects extends Mod {
+        final Setting.Bool distortion = add(new Setting.Bool("No Nausea / Portal Wobble", true));
+        final Setting.Bool fovFx = add(new Setting.Bool("No FOV Speed Effects", true));
+        final Setting.Bool darkness = add(new Setting.Bool("No Darkness Pulse", true));
+        final Setting.Bool bobbing = add(new Setting.Bool("No View Bobbing", false));
+        private double bDist, bFov, bDark;
+        private boolean bBob, saved;
+
+        ReducedEffects() { super("Reduced Visual Effects", "Turns off distracting screen animations.", Category.PERFORMANCE); }
+
+        @Override public void onTick() {
+            Options o = mc.options;
+            if (!saved) {
+                bDist = o.screenEffectScale().get(); bFov = o.fovEffectScale().get();
+                bDark = o.darknessEffectScale().get(); bBob = o.bobView().get();
+                saved = true;
+            }
+            o.screenEffectScale().set(distortion.get() ? 0.0 : bDist);
+            o.fovEffectScale().set(fovFx.get() ? 0.0 : bFov);
+            o.darknessEffectScale().set(darkness.get() ? 0.0 : bDark);
+            o.bobView().set(bobbing.get() ? false : bBob);
+        }
+
+        private void restore() {
+            if (!saved) return;
+            Options o = mc.options;
+            o.screenEffectScale().set(bDist); o.fovEffectScale().set(bFov);
+            o.darknessEffectScale().set(bDark); o.bobView().set(bBob);
+            saved = false;
+        }
+
         @Override public void onDisable() { restore(); }
         @Override public void onShutdown() { restore(); }
     }

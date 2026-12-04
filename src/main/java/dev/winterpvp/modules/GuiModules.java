@@ -1,6 +1,8 @@
 package dev.winterpvp.modules;
 
+import dev.winterpvp.Brand;
 import dev.winterpvp.gui.Draw;
+import net.minecraft.client.gui.GuiGraphics;
 import dev.winterpvp.gui.HudEditorScreen;
 import dev.winterpvp.hud.HudModule;
 import dev.winterpvp.hud.TextHud;
@@ -24,6 +26,7 @@ public final class GuiModules {
         CLEANER = new HudCleaner();
         ModuleManager.register(STYLE);
         ModuleManager.register(CLEANER);
+        ModuleManager.register(new Watermark());
         ModuleManager.register(new Coordinates());
         ModuleManager.register(new Direction());
         ModuleManager.register(new Speed());
@@ -104,6 +107,30 @@ public final class GuiModules {
         @Override protected String text() {
             String pattern = (h24.get() ? "HH:mm" : "hh:mm") + (seconds.get() ? ":ss" : "") + (h24.get() ? "" : " a");
             return LocalTime.now().format(DateTimeFormatter.ofPattern(pattern));
+        }
+    }
+
+    // ------------------------------------------------------------------ Branding watermark
+    public static class Watermark extends HudModule {
+        Watermark() {
+            super("Watermark", "Small branded label with an animated gradient.", Category.GUI, RIGHT_X, 4, true);
+            defaultOn();
+        }
+
+        @Override protected int contentWidth() { return Draw.width(Brand.NAME) + 12; }
+        @Override protected int contentHeight() { return 15; }
+
+        @Override protected void draw(GuiGraphics g) {
+            Draw.gx = 0; Draw.gy = 0; Draw.gw = contentWidth(); Draw.gh = 1;
+            String n = Brand.NAME;
+            int x = 6;
+            for (int i = 0; i < n.length(); i++) {
+                String ch = String.valueOf(n.charAt(i));
+                int c = dev.winterpvp.gui.Theme.accentAt(i / (float) Math.max(1, n.length() - 1));
+                Draw.text(g, ch, x, 4, c | 0xFF000000);
+                x += Draw.width(ch);
+            }
+            Draw.accentFill(g, 4, contentHeight() - 2, contentWidth() - 8, 1);
         }
     }
 }

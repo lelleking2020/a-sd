@@ -1,9 +1,10 @@
 package dev.winterpvp.module;
 
 public enum Category {
-    PVP("PVP"), VISUAL("Visual"), PERFORMANCE("Performance"), GUI("GUI"), SETTINGS("Settings"), MISC("Miscellaneous");
+    PVP("PVP", "X"), VISUAL("Visual", "V"), PERFORMANCE("Performance", "F"),
+    GUI("GUI", "G"), SETTINGS("Settings", "S"), MISC("Miscellaneous", "M");
 
-    public final String label;
+    public final String label, icon;
 
-    Category(String label) { this.label = label; }
+    Category(String label, String icon) { this.label = label; this.icon = icon; }
 }

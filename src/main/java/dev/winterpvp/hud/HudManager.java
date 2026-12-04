@@ -1,6 +1,8 @@
 package dev.winterpvp.hud;
 
+import dev.winterpvp.Notifications;
 import dev.winterpvp.Tracker;
+import dev.winterpvp.gui.ClickGuiScreen;
 import dev.winterpvp.WinterPvpClient;
 import dev.winterpvp.module.Mod;
 import dev.winterpvp.module.ModuleManager;
@@ -59,6 +61,7 @@ public final class HudManager {
             try { hm.render(g); }
             catch (Throwable t) { fail(m, t); }
         }
+        if (!(mc.screen instanceof ClickGuiScreen)) Notifications.render(g, w, h);
     }
 
     private static void fail(Mod m, Throwable t) {

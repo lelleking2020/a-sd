@@ -1,4 +1,4 @@
-# WinterPvP - PvP mod menu for Minecraft 1.21.11 (Fabric, client-side)
+# Frostveil - PvP client menu for Minecraft 1.21.11 (Fabric, client-side)
 
 Press **Right Shift** in-game to open the menu (rebind under Controls > WinterPvP).
 
@@ -32,3 +32,22 @@ Versions are in `gradle.properties`; check https://fabricmc.net/develop if they 
 - Fair-play client: HUD, visuals and quality-of-life only. No reach/aim/hitbox cheats.
 - Written without being compiled against the game. If the build complains about a Minecraft
   method name, it is almost always a one-line rename (see error line).
+
+## No local setup: build the jar on GitHub
+1. Create a new GitHub repo and upload this folder's contents (keep the `.github` folder).
+2. Open the repo's **Actions** tab, wait for "Build mod jar" to finish (about 3-5 minutes).
+3. Open the run, download the `winterpvp-jar` artifact, unzip it. Use `winterpvp-1.0.0.jar` (not the -sources one).
+4. In the Modrinth App: your profile > Add content > or drag the jar into the mods folder.
+   The profile must be Fabric 1.21.11 with Fabric API installed.
+
+
+## What's new in 1.1.0
+- Branding: Frostveil (rename in `Brand.java`), animated gradient watermark, optional animated main menu
+- Premium ClickGUI: charcoal + purple, gradients, fade/scale/hover/slider/toggle/tab animations, smooth scroll
+- Favorites tab (star on any module), global search, per-module keybinds (also shown in Controls)
+- Theme Studio (presets, RGB sliders, HEX input, gradient direction/intensity/animation, transparency)
+- GUI Layout (width, height, scale, radius, opacity, spacing, sidebar, icon size, shadow, glow, border, button shape, animation speed)
+- Config Manager: named profiles, clipboard import/export
+- Toast notifications
+- Advanced HUD Designer: GUI sidebar button (or bind "Open HUD Designer" in Controls)
+- New modules: Hit Marker, Damage Indicators, Player Tags, Reduced Visual Effects, Performance Profiles, render/simulation/graphics presets

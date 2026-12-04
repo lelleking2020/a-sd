@@ -17,6 +17,7 @@ public abstract class Setting<T> {
     public T get() { return value; }
     public void set(T v) { this.value = v; if (onChange != null) onChange.accept(v); }
     public void reset() { set(def); }
+    public void setSilent(T v) { this.value = v; }
     public void listen(Runnable r) { this.onChange = v -> r.run(); }
     public abstract JsonElement save();
     public abstract void load(JsonElement e);
@@ -87,5 +88,18 @@ public abstract class Setting<T> {
         @Override public void reset() { }
         @Override public JsonElement save() { return null; }
         @Override public void load(JsonElement e) { }
+    }
+
+    public static class Text extends Setting<String> {
+        public final int maxLen;
+        public final boolean hexOnly;
+        public Text(String name, String def, int maxLen, boolean hexOnly) { super(name, def); this.maxLen = maxLen; this.hexOnly = hexOnly; }
+        public boolean accepts(int cp) {
+            if (cp < 32 || cp == 127) return false;
+            if (hexOnly) return "0123456789abcdefABCDEF".indexOf(cp) >= 0;
+            return Character.isLetterOrDigit(cp) || cp == '_' || cp == '-';
+        }
+        @Override public JsonElement save() { return new JsonPrimitive(value); }
+        @Override public void load(JsonElement e) { if (e != null && e.isJsonPrimitive()) value = e.getAsString(); }
     }
 }

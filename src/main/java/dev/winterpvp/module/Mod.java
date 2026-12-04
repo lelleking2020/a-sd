@@ -1,5 +1,7 @@
 package dev.winterpvp.module;
 
+import dev.winterpvp.Notifications;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -17,7 +19,9 @@ public abstract class Mod {
 
     // GUI animation state
     public boolean expanded;
-    public float expandAnim, toggleAnim;
+    public float expandAnim, toggleAnim, hoverAnim;
+    public boolean favorite;
+    public KeyMapping keyMapping;
 
     protected Mod(String name, String description, Category category, boolean toggleable) {
         this.name = name; this.description = description; this.category = category; this.toggleable = toggleable;
@@ -37,6 +41,7 @@ public abstract class Mod {
         if (!toggleable || v == enabled) return;
         enabled = v;
         if (v) onEnable(); else onDisable();
+        Notifications.toggled(this, v);
     }
 
     /** Used by the config loader: no callbacks fired. */
@@ -49,4 +54,6 @@ public abstract class Mod {
     public void onTick() { }
     /** Called when the game closes so modules can restore vanilla options. */
     public void onShutdown() { }
+    /** Called after a config / profile was loaded. */
+    public void onConfigLoaded() { }
 }
