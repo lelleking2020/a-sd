@@ -379,7 +379,7 @@ public class ClickGuiScreen extends Screen {
 
     private void applyBind(Mod m, int key) {
         InputConstants.Key k = key < 0 ? InputConstants.UNKNOWN : InputConstants.Type.KEYSYM.getOrCreate(key);
-        minecraft.options.setKey(m.keyMapping, k);
+        m.keyMapping.setKey(k);
         KeyMapping.resetMapping();
         minecraft.options.save();
     }
