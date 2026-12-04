@@ -15,7 +15,7 @@ public final class Sounds {
         try {
             var e = SettingsModules.EFFECTS;
             if (e == null || !e.sounds.get() || e.volume.f() <= 0f) return;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch, e.volume.f()));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, e.volume.f()));
         } catch (Throwable ignored) { }
     }
 }
