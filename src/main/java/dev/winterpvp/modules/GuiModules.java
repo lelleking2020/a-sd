@@ -101,12 +101,13 @@ public final class GuiModules {
     public static class Clock extends TextHud {
         final Setting.Bool h24 = add(new Setting.Bool("24 Hour", true));
         final Setting.Bool seconds = add(new Setting.Bool("Seconds", false));
+        final Setting.Bool date = add(new Setting.Bool("Show Date", false));
 
         Clock() { super("Clock", "Real-world time.", Category.GUI, 6, 150); }
 
         @Override protected String text() {
             String pattern = (h24.get() ? "HH:mm" : "hh:mm") + (seconds.get() ? ":ss" : "") + (h24.get() ? "" : " a");
-            return LocalTime.now().format(DateTimeFormatter.ofPattern(pattern));
+            return java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern((date.get() ? "dd MMM  " : "") + pattern));
         }
     }
 

@@ -17,6 +17,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,6 +47,10 @@ public final class VisualModules {
         ModuleManager.register(new HitMarker());
         ModuleManager.register(new DamageIndicators());
         ModuleManager.register(new PlayerTags());
+        ModuleManager.register(new HitParticles());
+        ModuleManager.register(new WeatherControl());
+        ModuleManager.register(new ContainerHighlights());
+        ModuleManager.register(new Brightness());
     }
 
     // ------------------------------------------------------------------ Crosshair
@@ -314,5 +325,139 @@ public final class VisualModules {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ Hit particles
+    public static class HitParticles extends Mod {
+        final Setting.Mode type = add(new Setting.Mode("Particle", "Crit", "Crit", "Enchanted Hit", "Heart", "Flame", "Snowflake", "Cloud", "End Rod", "Soul Fire"));
+        final Setting.Num amount = add(new Setting.Num("Amount", 1, 30, 1, 8));
+        final Setting.Num spread = add(new Setting.Num("Spread", 0.1f, 1.5f, 0.1f, 0.5f));
+        private long seen;
+
+        HitParticles() { super("Hit Particles", "Extra particles on the entity you hit.", Category.VISUAL); }
+
+        private ParticleOptions pick() {
+            return switch (type.get()) {
+                case "Enchanted Hit" -> ParticleTypes.ENCHANTED_HIT;
+                case "Heart" -> ParticleTypes.HEART;
+                case "Flame" -> ParticleTypes.FLAME;
+                case "Snowflake" -> ParticleTypes.SNOWFLAKE;
+                case "Cloud" -> ParticleTypes.CLOUD;
+                case "End Rod" -> ParticleTypes.END_ROD;
+                case "Soul Fire" -> ParticleTypes.SOUL_FIRE_FLAME;
+                default -> ParticleTypes.CRIT;
+            };
+        }
+
+        @Override public void onTick() {
+            if (Tracker.lastHitMs == seen) return;
+            seen = Tracker.lastHitMs;
+            LivingEntity t = Tracker.target;
+            if (t == null || t.isRemoved()) return;
+            ParticleOptions p = pick();
+            double s = spread.f();
+            for (int i = 0; i < amount.i(); i++) {
+                mc.level.addParticle(p,
+                        t.getX() + (Math.random() - 0.5) * s,
+                        t.getY() + t.getBbHeight() * (0.3 + Math.random() * 0.6),
+                        t.getZ() + (Math.random() - 0.5) * s,
+                        (Math.random() - 0.5) * 0.3, Math.random() * 0.25, (Math.random() - 0.5) * 0.3);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Weather control
+    public static class WeatherControl extends Mod {
+        final Setting.Mode mode = add(new Setting.Mode("Weather", "Clear", "Clear", "No Thunder"));
+
+        WeatherControl() { super("Weather Control", "Hide rain / thunder visuals on your screen (client-side only).", Category.VISUAL); }
+
+        @Override public void onTick() {
+            if (mode.is("Clear")) mc.level.setRainLevel(0f);
+            mc.level.setThunderLevel(0f);
+        }
+    }
+
+    // ------------------------------------------------------------------ Container highlights
+    public static class ContainerHighlights extends Mod implements Overlay {
+        private record Box(BlockPos pos, int color, String label) { }
+
+        final Setting.Num range = add(new Setting.Num("Range", 4, 24, 2, 12));
+        final Setting.Bool chests = add(new Setting.Bool("Chests", true));
+        final Setting.Bool ender = add(new Setting.Bool("Ender Chests", true));
+        final Setting.Bool barrels = add(new Setting.Bool("Barrels", true));
+        final Setting.Bool shulkers = add(new Setting.Bool("Shulker Boxes", true));
+        final Setting.Bool labels = add(new Setting.Bool("Labels", true));
+        private final List<Box> found = new ArrayList<>();
+        private int timer;
+
+        ContainerHighlights() { super("Container Highlights", "Marks chests, barrels and shulkers you can actually see (no wall hacks).", Category.VISUAL); }
+
+        @Override public void onTick() {
+            if (timer-- > 0) return;
+            timer = 10;
+            found.clear();
+            int r = range.i();
+            BlockPos c = mc.player.blockPosition();
+            Vec3 eye = mc.player.getEyePosition();
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -r, -r), c.offset(r, r, r))) {
+                var b = mc.level.getBlockState(p).getBlock();
+                int color;
+                String label;
+                if (b instanceof EnderChestBlock) { if (!ender.get()) continue; color = 0xFFC084FC; label = "Ender Chest"; }
+                else if (b instanceof ChestBlock) { if (!chests.get()) continue; color = 0xFFFACC15; label = "Chest"; }
+                else if (b instanceof BarrelBlock) { if (!barrels.get()) continue; color = 0xFFFB923C; label = "Barrel"; }
+                else if (b instanceof ShulkerBoxBlock) { if (!shulkers.get()) continue; color = 0xFFF472B6; label = "Shulker"; }
+                else continue;
+                BlockPos ip = p.immutable();
+                if (visible(eye, ip)) found.add(new Box(ip, color, label));
+                if (found.size() >= 40) break;
+            }
+        }
+
+        private boolean visible(Vec3 eye, BlockPos p) {
+            Vec3 to = Vec3.atCenterOf(p);
+            double total = eye.distanceTo(to);
+            for (double d = 0.5; d < total - 0.7; d += 0.4) {
+                Vec3 q = eye.add(to.subtract(eye).scale(d / total));
+                if (mc.level.getBlockState(BlockPos.containing(q.x, q.y, q.z)).canOcclude()) return false;
+            }
+            return true;
+        }
+
+        @Override public void renderOverlay(GuiGraphics g, int w, int h) {
+            if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return;
+            for (Box b : found) {
+                int[] s = Projection.toScreen(mc, Vec3.atCenterOf(b.pos()));
+                if (s == null) continue;
+                int c = b.color();
+                Draw.rounded(g, s[0] - 4, s[1] - 4, 8, 8, 2, Draw.alpha(c, 0x70));
+                Draw.rect(g, s[0] - 4, s[1] - 4, 8, 1, c);
+                Draw.rect(g, s[0] - 4, s[1] + 3, 8, 1, c);
+                Draw.rect(g, s[0] - 4, s[1] - 4, 1, 8, c);
+                Draw.rect(g, s[0] + 3, s[1] - 4, 1, 8, c);
+                if (labels.get()) {
+                    String t = b.label() + " " + (int) mc.player.position().distanceTo(Vec3.atCenterOf(b.pos())) + "m";
+                    Draw.text(g, t, s[0] - Draw.width(t) / 2, s[1] - 14, c);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Brightness
+    public static class Brightness extends Mod {
+        final Setting.Num gamma = add(new Setting.Num("Gamma", 0f, 1f, 0.05f, 1f));
+        private Double saved;
+
+        Brightness() { super("Brightness", "Raises the in-game brightness slider (no potion effect).", Category.VISUAL); }
+
+        @Override public void onTick() {
+            if (saved == null) saved = mc.options.gamma().get();
+            mc.options.gamma().set((double) gamma.f());
+        }
+
+        private void restore() { if (saved != null) { mc.options.gamma().set(saved); saved = null; } }
+        @Override public void onDisable() { restore(); }
+        @Override public void onShutdown() { restore(); }
     }
 }

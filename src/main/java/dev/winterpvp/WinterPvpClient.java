@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.winterpvp.gui.ClickGuiScreen;
 import dev.winterpvp.gui.FrostveilTitleScreen;
 import dev.winterpvp.gui.HudEditorScreen;
+import dev.winterpvp.gui.LoadingOverlay;
 import dev.winterpvp.hud.HudManager;
 import dev.winterpvp.module.Config;
 import dev.winterpvp.module.ModuleManager;
@@ -43,6 +44,7 @@ public class WinterPvpClient implements ClientModInitializer {
         Config.load();
         Tracker.register();
         HudManager.init();
+        LoadingOverlay.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (OPEN_KEY.consumeClick()) {

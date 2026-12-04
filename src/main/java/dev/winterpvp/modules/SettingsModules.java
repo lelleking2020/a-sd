@@ -131,6 +131,7 @@ public final class SettingsModules {
         public final Setting.Num dim = add(new Setting.Num("Backdrop Darkness", 0f, 1f, 0.05f, 0.6f));
         public final Setting.Bool notifications = add(new Setting.Bool("Notifications", true));
         public final Setting.Bool customMenu = add(new Setting.Bool("Custom Main Menu", false));
+        public final Setting.Bool loadingScreen = add(new Setting.Bool("Animated Loading Screen", true));
         public final Setting.Bool remember = add(new Setting.Bool("Remember Last Tab", true));
 
         Effects() { super("Effects & Branding", "Snow, backdrop, toast notifications and the optional custom main menu.", Category.SETTINGS, false); }

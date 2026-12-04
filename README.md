@@ -51,3 +51,7 @@ Versions are in `gradle.properties`; check https://fabricmc.net/develop if they 
 - Toast notifications
 - Advanced HUD Designer: GUI sidebar button (or bind "Open HUD Designer" in Controls)
 - New modules: Hit Marker, Damage Indicators, Player Tags, Reduced Visual Effects, Performance Profiles, render/simulation/graphics presets
+
+## 1.2.0
+- Animated loading screen (world join), toggle in Settings > Effects & Branding
+- Hit Particles, Weather Control, Container Highlights (line-of-sight only), Brightness, Clock date option
