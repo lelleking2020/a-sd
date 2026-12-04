@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "winterpvp",
+  "version": "${version}",
+  "name": "WinterPvP",
+  "description": "Winter-themed PvP mod menu. Press Right Shift in-game.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.winterpvp.WinterPvpClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
