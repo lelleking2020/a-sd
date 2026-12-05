@@ -1,0 +1,28 @@
+{
+  "name": "frostveil-launcher",
+  "version": "1.0.0",
+  "description": "Frostveil Launcher - Minecraft launcher with the Frostveil PvP client",
+  "main": "main.js",
+  "author": "Frostveil",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "dependencies": {
+    "minecraft-launcher-core": "^3.18.1"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.frostveil.launcher",
+    "productName": "Frostveil Launcher",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "renderer/**/*", "package.json"],
+    "extraResources": [{ "from": "resources/frostveil.jar", "to": "frostveil.jar" }],
+    "win": { "target": "portable", "signAndEditExecutable": false },
+    "artifactName": "Frostveil-Launcher.exe"
+  }
+}

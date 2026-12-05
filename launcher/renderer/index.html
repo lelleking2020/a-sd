@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Frostveil Launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg></div>
+      <div><div class="bname">Frostveil</div><div class="bsub">LAUNCHER V1.0</div></div>
+    </div>
+    <nav id="nav">
+      <button data-page="play" class="active"><i>&#9670;</i>Play</button>
+      <button data-page="versions"><i>&#9776;</i>Versions</button>
+      <button data-page="mods"><i>&#9881;</i>Mods &amp; Features</button>
+      <button data-page="console"><i>&#9002;</i>Console</button>
+      <div class="sys">SYSTEM</div>
+      <button data-page="settings"><i>&#9874;</i>Settings</button>
+      <button data-page="account"><i>&#9786;</i>Account</button>
+    </nav>
+    <div class="user" id="userCard"><div class="av" id="avatar">?</div><div><div id="uname">Not signed in</div><div class="usub" id="utype">Add an account</div></div></div>
+  </aside>
+
+  <main class="main">
+    <header class="top drag">
+      <div class="chips">
+        <span class="chip"><b class="dot"></b><span id="chipVer">-</span></span>
+        <span class="chip"><span id="chipLoader">Fabric</span></span>
+        <span class="chip" id="chipFv">Frostveil menu: Right Shift</span>
+      </div>
+      <div class="wc nodrag"><button id="wMin">&#8211;</button><button id="wClose" class="x">&#10005;</button></div>
+    </header>
+
+    <section id="page" class="page"></section>
+
+    <footer class="bar">
+      <div class="field"><label>MINECRAFT VERSION</label><select id="verSel"></select></div>
+      <div class="seg" id="loaderSeg">
+        <button data-l="fabric" class="on">Fabric + Frostveil</button>
+        <button data-l="vanilla">Vanilla</button>
+      </div>
+      <div class="grow"></div>
+      <div class="status" id="statusBox"><div id="statusText">Ready</div><div class="pbar"><i id="pfill"></i></div></div>
+      <button id="launchBtn" class="launch"><span class="play">&#9654;</span><span id="launchLabel">Launch Game</span><em id="launchTag">READY</em></button>
+    </footer>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
