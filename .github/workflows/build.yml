@@ -1,9 +1,9 @@
-name: Build mod jar
+name: Build mod and launcher
 on:
   push:
   workflow_dispatch:
 jobs:
-  build:
+  mod:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,3 +19,34 @@ jobs:
         with:
           name: winterpvp-jar
           path: build/libs/winterpvp-*.jar
+
+  launcher:
+    needs: mod
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: winterpvp-jar
+          path: launcher/resources/jar
+      - name: Pick the mod jar
+        shell: pwsh
+        run: |
+          $jar = Get-ChildItem launcher/resources/jar -Filter "winterpvp-*.jar" | Where-Object { $_.Name -notlike "*sources*" -and $_.Name -notlike "*dev*" } | Select-Object -First 1
+          if (-not $jar) { throw "mod jar not found" }
+          Copy-Item $jar.FullName launcher/resources/frostveil.jar
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: launcher
+        run: npm install
+      - name: Build exe
+        working-directory: launcher
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win portable --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frostveil-launcher
+          path: launcher/dist/Frostveil-Launcher.exe
