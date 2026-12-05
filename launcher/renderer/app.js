@@ -1,8 +1,10 @@
 'use strict';
+(() => {
 const api = window.api;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+window.addEventListener('error', (e) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'UI error: ' + e.message; document.body.appendChild(t); });
 const state = { page: 'play', cfg: {}, accounts: [], versions: [], version: '1.21.11', loader: 'fabric', launching: false, logs: [], loginCode: null };
 
 function toast(msg, ok) {
@@ -257,4 +259,5 @@ document.querySelectorAll('#loaderSeg button').forEach((b) => (b.onclick = () =>
     $('#statusText').textContent = 'Offline - could not load versions';
     $('#verSel').innerHTML = `<option>${esc(state.version)}</option>`;
   }
+})();
 })();
