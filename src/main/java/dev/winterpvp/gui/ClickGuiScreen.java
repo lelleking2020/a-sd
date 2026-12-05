@@ -40,6 +40,8 @@ public class ClickGuiScreen extends Screen {
             "Theme, layout, profiles and branding",
             "Quality-of-life extras"};
 
+    private static float offX, offY;
+    private boolean dragging, resizing;
     private int tab;
     private Mod page;
     private String search = "";
@@ -159,12 +161,15 @@ public class ClickGuiScreen extends Screen {
         float sc = L.scaleFx.get() ? 0.93f + 0.07f * e : 1f;
         pw = Math.round(bw * sc);
         ph = Math.round(bh * sc);
-        px = switch (L.position.get()) {
+        int basePx = switch (L.position.get()) {
             case "Left" -> 12;
             case "Right" -> Math.max(12, width - pw - 12);
             default -> (width - pw) / 2;
         };
-        py = (height - ph) / 2;
+        int basePy = (height - ph) / 2;
+        px = Math.max(2, Math.min(Math.max(2, width - pw - 2), Math.round(basePx + offX)));
+        py = Math.max(2, Math.min(Math.max(2, height - ph - 2), Math.round(basePy + offY)));
+        offX = px - basePx; offY = py - basePy;
         sidew = Math.min(L.sidebar.i(), pw / 3);
         int r = L.radius.i();
         Draw.gx = px; Draw.gy = py; Draw.gw = pw; Draw.gh = ph;
@@ -320,6 +325,11 @@ public class ClickGuiScreen extends Screen {
             int barY = listTop + (int) ((trackH - barH) * (scroll / maxScroll));
             Draw.accentFill(g, cx + cw + 4, barY, 3, barH);
         }
+        boolean gHov = resizing || Draw.in(mx, my, px + pw - 14, py + ph - 14, 14, 14);
+        int gc = gHov ? accent : Draw.alpha(Theme.SUB, 0xB0);
+        for (int i = 0; i < 3; i++) Draw.rect(g, px + pw - 5 - i * 4, py + ph - 5, 2, 2, gc);
+        for (int i = 0; i < 2; i++) Draw.rect(g, px + pw - 5, py + ph - 9 - i * 4, 2, 2, gc);
+        Draw.rect(g, px + pw - 9, py + ph - 9, 2, 2, gc);
         if (L.footer.get()) {
             Draw.text(g, page != null ? "Esc: back" : "Click: toggle   Right click / arrow: settings   Star: favorite", cx, py + ph - 16, Theme.SUB);
             Draw.right(g, active + "/" + total + " on   " + favs + " fav", cx + cw, py + ph - 16, Theme.SUB);
@@ -612,6 +622,7 @@ public class ClickGuiScreen extends Screen {
         double mx = event.x(), my = event.y();
         listening = null;
         commitEdit();
+        if (event.button() == 0 && Draw.in(mx, my, px + pw - 14, py + ph - 14, 14, 14)) { resizing = true; return true; }
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (h.in(mx, my) && (!h.clipped() || inList(my))) {
@@ -620,18 +631,31 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
         }
+        if (event.button() == 0 && (Draw.in(mx, my, px, py, sidew, ph) || Draw.in(mx, my, px, py, pw, 36))) dragging = true;
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (dragNum != null) { setNum(dragNum, event.x()); return true; }
+        if (dragging) { offX += (float) dx; offY += (float) dy; return true; }
+        if (resizing) {
+            var L = SettingsModules.LAYOUT;
+            int oldW = pw, oldH = ph;
+            L.width.set((float) ((event.x() - px) / L.scale.f()));
+            L.height.set((float) ((event.y() - py) / L.scale.f()));
+            int nw = Math.min(Math.round(L.width.i() * L.scale.f()), width - 12);
+            int nh = Math.min(Math.round(L.height.i() * L.scale.f()), height - 12);
+            offX += (nw - oldW) / 2f;
+            offY += (nh - oldH) / 2f;
+            return true;
+        }
         return super.mouseDragged(event, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        dragNum = null;
+        dragNum = null; dragging = false; resizing = false;
         return super.mouseReleased(event);
     }
 

@@ -104,8 +104,8 @@ public final class SettingsModules {
 
     // ------------------------------------------------------------------ GUI layout
     public static class GuiLayout extends Mod {
-        public final Setting.Num width = add(new Setting.Num("GUI Width", 440, 760, 10, 640));
-        public final Setting.Num height = add(new Setting.Num("GUI Height", 280, 460, 10, 380));
+        public final Setting.Num width = add(new Setting.Num("GUI Width", 420, 1000, 10, 640));
+        public final Setting.Num height = add(new Setting.Num("GUI Height", 260, 700, 10, 380));
         public final Setting.Num scale = add(new Setting.Num("GUI Scale", 0.8f, 1.3f, 0.05f, 1f));
         public final Setting.Num radius = add(new Setting.Num("Corner Radius", 0, 10, 1, 6));
         public final Setting.Num opacity = add(new Setting.Num("Panel Opacity", 0.5f, 1f, 0.05f, 0.97f));
