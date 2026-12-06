@@ -325,6 +325,46 @@ async function launchGame({ version, loader }) {
   }
 }
 
+// ------------------------------------------------------------------ skins
+async function currentSkin() {
+  let acc = cfg.accounts.find((a) => a.uuid === cfg.selected);
+  if (!acc) throw new Error('Add an account first.');
+  if (acc.type !== 'msa') return { offline: true, name: acc.name };
+  acc = await refreshAccount(acc);
+  const r = await fetch('https://api.minecraftservices.com/minecraft/profile', { headers: { Authorization: 'Bearer ' + acc.mcToken } });
+  if (!r.ok) throw new Error('Could not load your profile (' + r.status + ')');
+  const prof = await r.json();
+  const skin = (prof.skins || []).find((s) => s.state === 'ACTIVE') || (prof.skins || [])[0];
+  if (!skin) return { name: prof.name, none: true };
+  const img = await fetch(skin.url);
+  if (!img.ok) throw new Error('Could not download your skin (' + img.status + ')');
+  const buf = Buffer.from(await img.arrayBuffer());
+  return { name: prof.name, variant: String(skin.variant || 'CLASSIC').toLowerCase(), dataUrl: 'data:image/png;base64,' + buf.toString('base64') };
+}
+
+async function uploadSkin({ base64, variant }) {
+  let acc = cfg.accounts.find((a) => a.uuid === cfg.selected);
+  if (!acc || acc.type !== 'msa') throw new Error('Sign in with a Microsoft account to change your skin.');
+  acc = await refreshAccount(acc);
+  const buf = Buffer.from(String(base64), 'base64');
+  const sig = buf.slice(0, 8).toString('hex');
+  if (sig !== '89504e470d0a1a0a') throw new Error('That file is not a PNG image.');
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  if (w !== 64 || (h !== 64 && h !== 32)) throw new Error(`Skin must be 64x64 (or 64x32). Yours is ${w}x${h}.`);
+  const form = new FormData();
+  form.append('variant', variant === 'slim' ? 'slim' : 'classic');
+  form.append('file', new Blob([buf], { type: 'image/png' }), 'skin.png');
+  const r = await fetch('https://api.minecraftservices.com/minecraft/profile/skins', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + acc.mcToken }, body: form
+  });
+  if (!r.ok) {
+    let msg = '';
+    try { const j = await r.json(); msg = j.errorMessage || j.error || ''; } catch { /* ignore */ }
+    throw new Error('Skin upload failed (' + r.status + ')' + (msg ? ': ' + msg : ''));
+  }
+  return true;
+}
+
 // ------------------------------------------------------------------ IPC
 function wire() {
   ipcMain.handle('cfg:get', () => { const { accounts, ...rest } = cfg; return rest; });
@@ -362,6 +402,8 @@ function wire() {
     saveCfg();
     return accList();
   });
+  ipcMain.handle('skin:get', () => currentSkin());
+  ipcMain.handle('skin:upload', (_e, args) => uploadSkin(args));
   ipcMain.handle('launch:start', (_e, args) => launchGame(args));
   ipcMain.handle('mods:list', (_e, { version, loader }) => {
     const dir = path.join(INSTANCES, `${version}-${loader}`, 'mods');

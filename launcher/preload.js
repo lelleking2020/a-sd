@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = new Set([
   'cfg:get', 'cfg:set', 'versions:list', 'acc:list', 'acc:login', 'acc:offline', 'acc:select', 'acc:remove',
-  'launch:start', 'mods:list', 'mods:open', 'win:min', 'win:close', 'open:url', 'folder:open'
+  'launch:start', 'mods:list', 'mods:open', 'win:min', 'win:close', 'open:url', 'folder:open', 'skin:get', 'skin:upload'
 ]);
 const EVENTS = new Set(['login-code', 'status', 'progress', 'log', 'closed']);
 

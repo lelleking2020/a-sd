@@ -23,6 +23,7 @@ function selectedAcc() { return state.accounts.find((a) => a.selected); }
 
 function refreshChrome() {
   $('#chipVer').textContent = state.version;
+  $('#verBtnText').textContent = state.version;
   $('#chipLoader').textContent = state.loader === 'fabric' ? 'Fabric' : 'Vanilla';
   const fv = state.version === '1.21.11' && state.loader === 'fabric';
   $('#chipFv').style.display = fv ? '' : 'none';
@@ -33,13 +34,34 @@ function refreshChrome() {
   document.querySelectorAll('#loaderSeg button').forEach((b) => b.classList.toggle('on', b.dataset.l === state.loader));
 }
 
-function fillVersionSelect() {
-  const sel = $('#verSel');
-  const list = state.versions.filter((v) => v.type === 'release' || state.cfg.showSnapshots);
-  sel.innerHTML = list.map((v) => `<option value="${esc(v.id)}">${esc(v.id)}${v.type === 'snapshot' ? ' (snapshot)' : ''}</option>`).join('');
-  if (!list.some((v) => v.id === state.version) && list.length) state.version = list[0].id;
-  sel.value = state.version;
+function shownVersions() {
+  const q = ($('#verSearch') ? $('#verSearch').value : '').trim().toLowerCase();
+  return state.versions.filter((v) => (v.type === 'release' || state.cfg.showSnapshots) && (!q || v.id.toLowerCase().includes(q)));
 }
+function renderVerList() {
+  const list = shownVersions();
+  $('#verList').innerHTML = list.length ? list.map((v) => `<button class="vitem ${v.id === state.version ? 'sel' : ''}" data-v="${esc(v.id)}"><span>${esc(v.id)}</span><small>${v.frostveil ? 'FROSTVEIL' : v.type === 'snapshot' ? 'SNAPSHOT' : ''}</small></button>`).join('') : '<div class="vitem"><span>No versions found</span></div>';
+  document.querySelectorAll('#verList .vitem[data-v]').forEach((b) => (b.onclick = () => { chooseVersion(b.dataset.v); closeVerPop(); }));
+}
+function fillVersionSelect() {
+  const list = state.versions.filter((v) => v.type === 'release' || state.cfg.showSnapshots);
+  if (!list.some((v) => v.id === state.version) && list.length) state.version = list[0].id;
+  $('#verBtnText').textContent = state.version;
+  renderVerList();
+}
+function chooseVersion(id) {
+  state.version = id; state.cfg.lastVersion = id;
+  api.invoke('cfg:set', { lastVersion: id });
+  render();
+}
+function openVerPop() {
+  $('#verPop').classList.remove('hidden');
+  $('#verSearch').value = '';
+  renderVerList();
+  const sel = $('#verList .sel'); if (sel) sel.scrollIntoView({ block: 'center' });
+  $('#verSearch').focus();
+}
+function closeVerPop() { $('#verPop').classList.add('hidden'); }
 
 function setProgress(p) { $('#pfill').style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%'; }
 
@@ -79,7 +101,7 @@ function pagePlay() {
 }
 
 function pageVersions() {
-  const list = state.versions.filter((v) => v.type === 'release' || state.cfg.showSnapshots).slice(0, 120);
+  const list = state.versions.filter((v) => v.type === 'release' || state.cfg.showSnapshots);
   return `<h1 style="font-size:26px">Versions</h1>
   <p class="sub" style="margin-bottom:14px">Select the version to launch. The Frostveil client currently supports <b>1.21.11</b>; other versions run with Fabric + Fabric API only, or Vanilla.</p>
   <div class="list">${list.map((v) => `
@@ -96,6 +118,26 @@ function pageMods() {
   <p class="sub">Mods installed for <b>${esc(state.version)}</b> (${state.loader === 'fabric' ? 'Fabric' : 'Vanilla'}). Drop extra Fabric mods into the folder; they load on next launch.</p>
   <div class="btnrow"><button class="btn pri" id="openMods">Open mods folder</button><button class="btn" id="openData">Open launcher folder</button></div>
   <div class="list" id="modList" style="margin-top:16px"><div class="row"><small>Loading...</small></div></div>`;
+}
+
+function pageSkins() {
+  const a = selectedAcc();
+  return `<h1 style="font-size:26px;margin-bottom:6px">Skins</h1>
+  <p class="sub" style="margin:0 0 18px">${a && a.type === 'msa' ? 'Your current skin is shown in 3D. Pick a PNG to preview it, then apply it to your account.' : 'Sign in with Microsoft to see and change your real skin. You can still preview any skin PNG here.'}</p>
+  <div class="skinwrap">
+    <div class="card skincard"><canvas id="skinCanvas" width="600" height="760" style="width:300px;height:380px"></canvas><div class="hint">Drag to rotate</div></div>
+    <div class="card" style="flex:1;min-width:300px;max-width:460px">
+      <b id="skinTitle">${a ? esc(a.name) : 'No account'}</b>
+      <p class="sub" id="skinInfo" style="margin-top:6px">Loading skin...</p>
+      <label class="drop" id="drop" style="margin-top:14px">Click or drop a skin PNG here<br><small>64x64 (or 64x32)</small><input type="file" id="skinFile" accept="image/png" hidden></label>
+      <div class="field" style="margin-top:14px"><label>MODEL</label>
+        <div class="seg" id="skinVar" style="width:max-content"><button data-v="classic" class="on">Classic (Steve)</button><button data-v="slim">Slim (Alex)</button></div></div>
+      <div class="btnrow">
+        <button class="btn pri" id="skinApply" disabled>Apply to my account</button>
+        <button class="btn" id="skinReset">Reset preview</button>
+      </div>
+    </div>
+  </div>`;
 }
 
 function pageConsole() { return `<h1 style="font-size:26px;margin-bottom:14px">Console</h1><pre class="log" id="logBox">${esc(state.logs.join('\n'))}</pre>`; }
@@ -143,8 +185,9 @@ function pageAccount() {
 }
 
 function render() {
+  if (state.skinViewer) { state.skinViewer.destroy(); state.skinViewer = null; }
   const page = $('#page');
-  const fn = { play: pagePlay, versions: pageVersions, mods: pageMods, console: pageConsole, settings: pageSettings, account: pageAccount }[state.page];
+  const fn = { play: pagePlay, versions: pageVersions, mods: pageMods, skins: pageSkins, console: pageConsole, settings: pageSettings, account: pageAccount }[state.page];
   page.innerHTML = fn();
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.page === state.page));
   bindPage();
@@ -161,7 +204,7 @@ function bindPage() {
   document.querySelectorAll('[data-ver]').forEach((r) => (r.onclick = () => {
     state.version = r.dataset.ver; state.cfg.lastVersion = state.version;
     api.invoke('cfg:set', { lastVersion: state.version });
-    $('#verSel').value = state.version; render();
+    render();
   }));
 
   if (state.page === 'mods') {
@@ -173,6 +216,7 @@ function bindPage() {
     $('#openMods').onclick = () => guard(() => api.invoke('mods:open', { version: state.version, loader: state.loader }));
     $('#openData').onclick = () => api.invoke('folder:open');
   }
+  if (state.page === 'skins') bindSkins();
   if (state.page === 'console') { const b = $('#logBox'); b.scrollTop = b.scrollHeight; }
   if (state.page === 'settings') {
     $('#ram').oninput = (e) => ($('#ramVal').textContent = e.target.value);
@@ -199,6 +243,61 @@ function bindPage() {
     document.querySelectorAll('[data-sel]').forEach((b) => (b.onclick = async () => { state.accounts = await api.invoke('acc:select', b.dataset.sel); render(); }));
     document.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => { state.accounts = await api.invoke('acc:remove', b.dataset.rm); render(); }));
   }
+}
+
+// ------------------------------------------------------------------ skins
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that image.')); i.src = src; });
+}
+function bindSkins() {
+  const viewer = SkinViewer.create($('#skinCanvas'));
+  state.skinViewer = viewer;
+  let model = 'classic', pending = null;
+  const info = $('#skinInfo'), applyBtn = $('#skinApply');
+  const setModel = (m) => {
+    model = m; viewer.setSlim(m === 'slim');
+    document.querySelectorAll('#skinVar button').forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  };
+  async function loadCurrent() {
+    pending = null; applyBtn.disabled = true;
+    try {
+      const sk = await api.invoke('skin:get');
+      if (state.skinViewer !== viewer) return;
+      if (sk.offline) { viewer.clear(); info.textContent = 'Offline accounts have no skin. Preview a PNG below, or sign in with Microsoft.'; return; }
+      if (sk.none) { viewer.clear(); info.textContent = 'This account has no custom skin yet.'; return; }
+      const img = await loadImage(sk.dataUrl);
+      if (state.skinViewer !== viewer) return;
+      viewer.setSkin(img, sk.variant === 'slim'); setModel(sk.variant);
+      info.textContent = 'Showing your current skin (' + (sk.variant === 'slim' ? 'slim' : 'classic') + ' model).';
+    } catch (e) { info.textContent = (e.message || String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }
+  }
+  async function pick(file) {
+    if (!file) return;
+    if (file.type !== 'image/png') { toast('Please choose a PNG file.'); return; }
+    const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    const img = await loadImage(dataUrl);
+    if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) { toast(`Skin must be 64x64 (or 64x32). That image is ${img.width}x${img.height}.`); return; }
+    viewer.setSkin(img, model === 'slim');
+    pending = dataUrl.split(',')[1];
+    const a = selectedAcc();
+    applyBtn.disabled = !(a && a.type === 'msa');
+    info.textContent = a && a.type === 'msa' ? 'Previewing "' + file.name + '". Press Apply to use it.' : 'Previewing "' + file.name + '". Sign in with Microsoft to apply it.';
+  }
+  const input = $('#skinFile'), drop = $('#drop');
+  input.onchange = () => guard(() => pick(input.files[0]));
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); guard(() => pick(e.dataTransfer.files[0])); };
+  document.querySelectorAll('#skinVar button').forEach((b) => (b.onclick = () => setModel(b.dataset.v)));
+  $('#skinReset').onclick = loadCurrent;
+  applyBtn.onclick = () => guard(async () => {
+    if (!pending) return;
+    applyBtn.disabled = true; info.textContent = 'Uploading skin...';
+    await api.invoke('skin:upload', { base64: pending, variant: model });
+    toast('Skin updated!', true);
+    await loadCurrent();
+  }).then(() => { if (pending) applyBtn.disabled = false; });
+  loadCurrent();
 }
 
 // ------------------------------------------------------------------ launching
@@ -243,7 +342,11 @@ document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => go(b.
 $('#wMin').onclick = () => api.invoke('win:min');
 $('#wClose').onclick = () => api.invoke('win:close');
 $('#launchBtn').onclick = launch;
-$('#verSel').onchange = (e) => { state.version = e.target.value; api.invoke('cfg:set', { lastVersion: state.version }); render(); };
+$('#verBtn').onclick = (e) => { e.stopPropagation(); if ($('#verPop').classList.contains('hidden')) openVerPop(); else closeVerPop(); };
+$('#verPop').onclick = (e) => e.stopPropagation();
+$('#verSearch').oninput = renderVerList;
+document.addEventListener('click', closeVerPop);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeVerPop(); });
 document.querySelectorAll('#loaderSeg button').forEach((b) => (b.onclick = () => { state.loader = b.dataset.l; api.invoke('cfg:set', { lastLoader: state.loader }); render(); }));
 
 (async function init() {
@@ -257,7 +360,6 @@ document.querySelectorAll('#loaderSeg button').forEach((b) => (b.onclick = () =>
     fillVersionSelect(); render();
   } catch (e) {
     $('#statusText').textContent = 'Offline - could not load versions';
-    $('#verSel').innerHTML = `<option>${esc(state.version)}</option>`;
   }
 })();
 })();

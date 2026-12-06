@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:">
 <title>Frostveil Launcher</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,6 +17,7 @@
       <button data-page="play" class="active"><i>&#9670;</i>Play</button>
       <button data-page="versions"><i>&#9776;</i>Versions</button>
       <button data-page="mods"><i>&#9881;</i>Mods &amp; Features</button>
+      <button data-page="skins"><i>&#9823;</i>Skins</button>
       <button data-page="console"><i>&#9002;</i>Console</button>
       <div class="sys">SYSTEM</div>
       <button data-page="settings"><i>&#9874;</i>Settings</button>
@@ -38,7 +39,10 @@
     <section id="page" class="page"></section>
 
     <footer class="bar">
-      <div class="field"><label>MINECRAFT VERSION</label><select id="verSel"></select></div>
+      <div class="field"><label>MINECRAFT VERSION</label>
+        <button id="verBtn" class="vbtn"><span id="verBtnText">1.21.11</span><i>&#9662;</i></button>
+        <div id="verPop" class="vpop hidden"><input type="text" id="verSearch" placeholder="Search version..."><div id="verList" class="vlist"></div></div>
+      </div>
       <div class="seg" id="loaderSeg">
         <button data-l="fabric" class="on">Fabric + Frostveil</button>
         <button data-l="vanilla">Vanilla</button>
@@ -49,6 +53,7 @@
     </footer>
   </main>
 </div>
+<script src="skin3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
